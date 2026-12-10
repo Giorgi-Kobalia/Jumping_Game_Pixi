@@ -14,4 +14,5 @@ export const bg_manifest = {
   homelessSpeech: "./images/bg/edditional/homeless_Speach.png",
   sound_true: "./images/bg/edditional/sound_on.png",
   sound_false: "./images/bg/edditional/sound_off.png",
+  warehouseProps: "./images/bg/props/warehouse_props.json",
 };

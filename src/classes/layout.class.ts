@@ -1,43 +1,63 @@
 import {
   Container,
+  FederatedPointerEvent,
   Graphics,
   Ticker,
   Text,
   Assets,
   Sprite,
 } from "pixi.js";
-import { Homeless, Zombie, Counter, GameOver, Bg } from ".";
-import { ScoreManager } from "./score-manager.class";
-import { JumpController } from "./jump-controller.class";
+import {
+  Homeless,
+  Zombie,
+  ZombieSpawner,
+  Counter,
+  GameOver,
+  Bg,
+  ScoreManager,
+  JumpController,
+  SfxManager,
+  EffectsManager,
+} from ".";
 import {
   BG_CONSTANTS,
-  ZOMBIE_CONSTANTS,
   HOMELESS_CONSTANTS,
   GAME_CONSTANTS,
 } from "../constants";
-import { HomelessType, ZombieType, GameState } from "../types";
+import { HomelessType, ZombieType, ZombieVariant, GameState } from "../types";
 import { playAnimationAndWait, tickerDelay } from "../functions";
 import { sound } from "@pixi/sound";
 
 export class Layout {
   public container = new Container();
+  public worldContainer = new Container();
 
   public homeless = new Homeless();
-  public zombie = new Zombie();
+  public zombieSpawner = new ZombieSpawner();
   public counter = new Counter();
   public gameOverPopUp = new GameOver();
   public bg = new Bg();
+  public effects = new EffectsManager();
+  public sfx = new SfxManager();
   public darkBg = new Graphics();
-  public soundIcon = new Sprite();
+  public soundIcon?: Sprite;
+
+  get zombie(): Zombie {
+    return this.zombieSpawner.leadZombie;
+  }
 
   private state: GameState = GameState.IDLE;
   private scoreManager = new ScoreManager();
+  private isInitialized = false;
+  private isPaused = false;
+  private debugHitBoxes = false;
+  private effectsTickerActive = false;
 
   public initialZombieSpeed = 8;
   public homelessAppearanceSpeed = 2;
   public zombieAppearanceSpeed = 2;
   public zombieSpeed = this.initialZombieSpeed;
-  public soundOn = false;
+  public soundOn = true;
 
   private readonly homelessRunInX = 350;
   private readonly zombieIdleX = 1500;
@@ -47,19 +67,30 @@ export class Layout {
   public jumpController = new JumpController(0.5, -12);
 
   public ticker = new Ticker();
-  public start = new Text();
+  public start?: Text;
+
+  private getDeltaTime(ticker: Ticker): number {
+    return Math.min(Math.max(ticker.deltaTime, 0), 3);
+  }
 
   init() {
     this.bg.init();
     this.homeless.init();
-    this.zombie.init();
+    this.zombieSpawner.init();
     this.counter.init();
+    this.effects.init(this.worldContainer);
     this.counter.updateCounter(0, this.scoreManager.highScore);
 
-    this.container.addChild(
+    this.worldContainer.addChild(
       this.bg.container,
       this.homeless.container,
-      this.zombie.container,
+      this.zombieSpawner.container,
+      this.effects.container
+    );
+
+    this.container.addChild(
+      this.worldContainer,
+      this.effects.overlayContainer,
       this.counter.container
     );
 
@@ -67,7 +98,15 @@ export class Layout {
       this.resetGame();
     };
 
+    this.isInitialized = true;
     this.firstStart();
+  }
+
+  toggleDebugHitBoxes() {
+    if (!this.isInitialized) return;
+    this.debugHitBoxes = !this.debugHitBoxes;
+    this.homeless.setDebugHitBox(this.debugHitBoxes);
+    this.zombieSpawner.setDebugHitBoxes(this.debugHitBoxes);
   }
 
   firstStart() {
@@ -94,145 +133,309 @@ export class Layout {
 
     this.container.addChild(this.start);
 
-    this.start.on("pointertap", () => {
-      this.soundOn = !this.soundOn;
+    this.start.on("pointerdown", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+    });
+
+    this.start.on("pointertap", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      this.soundOn = true;
+      this.sfx.setMuted(false);
+      this.sfx.playClick();
       this.gameLogic();
     });
   }
 
   gameLogic() {
     this.state = GameState.INTRO;
-    this.container.removeChild(this.start);
+    if (this.start) {
+      this.start.removeAllListeners();
+      this.container.removeChild(this.start);
+      this.start.destroy();
+      this.start = undefined;
+    }
     this.container.removeChild(this.darkBg);
-    this.drawSoundIcon(this.soundOn);
-    this.ticker.maxFPS = 60;
-    this.ticker.start();
+    this.initSoundIcon();
+    if (!this.effectsTickerActive) {
+      this.ticker.add(this.updateEffects);
+      this.effectsTickerActive = true;
+    }
+    if (!this.isPaused) {
+      this.ticker.start();
+    }
     void this.runIntroSequence();
   }
 
   pauseGame() {
+    this.isPaused = true;
+    if (!this.isInitialized) return;
+
     this.ticker.stop();
-    if (sound.isPlaying() === true) {
-      sound.muteAll();
-    }
+    this.homeless.pauseAnimation();
+    this.zombieSpawner.pauseAll();
+    sound.muteAll();
+    this.sfx.setMuted(true);
   }
 
   resumeGame() {
-    this.ticker.start();
-    sound.unmuteAll();
+    this.isPaused = false;
+    if (!this.isInitialized) return;
+
+    if (this.state !== GameState.IDLE) {
+      this.ticker.start();
+    }
+    this.homeless.resumeAnimation();
+    this.zombieSpawner.resumeAll();
+    if (this.soundOn) {
+      sound.unmuteAll();
+      this.sfx.setMuted(false);
+    }
   }
 
-  drawSoundIcon(value: boolean) {
+  private initSoundIcon() {
     if (this.soundIcon) {
-      this.container.removeChild(this.soundIcon);
+      this.updateSoundIcon();
+      return;
     }
 
-    this.soundIcon = new Sprite(Assets.get(`sound_${value}`));
+    this.soundIcon = new Sprite(Assets.get(`sound_${this.soundOn}`));
     this.soundIcon.position.set(10, 10);
     this.soundIcon.eventMode = "dynamic";
     this.soundIcon.cursor = "pointer";
     this.soundIcon.width = 50;
     this.soundIcon.height = 50;
-    this.soundIcon.on("pointerdown", () => {
+    this.soundIcon.on("pointerdown", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
       this.soundOn = !this.soundOn;
-      this.drawSoundIcon(this.soundOn);
+      this.updateSoundIcon();
       if (this.soundOn) {
         sound.unmuteAll();
+        this.sfx.setMuted(false);
+        this.sfx.playClick();
       } else {
         sound.muteAll();
+        this.sfx.setMuted(true);
       }
     });
     this.container.addChild(this.soundIcon);
   }
 
-  moveZombie = () => {
-    this.zombie.container.x -= this.zombieSpeed;
+  private updateSoundIcon() {
+    if (!this.soundIcon) return;
+    this.soundIcon.texture = Assets.get(`sound_${this.soundOn}`);
+  }
 
-    if (this.zombie.container.x + this.zombie.container.width < 0) {
-      this.zombie.container.x = ZOMBIE_CONSTANTS.container.x;
-      this.scoreManager.increment();
-      this.counter.updateCounter(this.scoreManager.current, this.scoreManager.highScore);
-      this.showMilestone(this.scoreManager.current);
+  private updateEffects = (ticker: Ticker) => {
+    const dt = this.getDeltaTime(ticker);
+    const activeWorldSpeed =
+      this.state === GameState.PLAYING ? this.zombieSpeed : 0;
+    this.effects.update(dt, ticker.deltaMS, activeWorldSpeed);
+    this.bg.updateAtmosphere(dt);
+  };
 
-      const { every, multiplier, max } = this.speedRamp;
-      if (this.scoreManager.current > 0 && this.scoreManager.current % every === 0) {
-        if (this.zombieSpeed < max) {
-          this.zombieSpeed *= multiplier;
-        }
+  private syncRunAnimationSpeed() {
+    const ratio = this.zombieSpeed / this.initialZombieSpeed;
+    const multiplier = 1 + (ratio - 1) * 0.55;
+    this.homeless.setAnimationSpeedMultiplier(HomelessType.RUN, multiplier);
+    this.zombieSpawner.syncAnimationSpeeds(
+      this.zombieSpeed,
+      this.initialZombieSpeed
+    );
+  }
+
+  private syncAtmosphere(score: number) {
+    const stage = Math.floor(score / 10);
+    this.bg.setAtmosphereStage(stage);
+
+    if (score >= 25) {
+      this.effects.setRainIntensity(3);
+    } else if (score >= 15) {
+      this.effects.setRainIntensity(2);
+    } else if (score >= 10) {
+      this.effects.setRainIntensity(1);
+    } else {
+      this.effects.setRainIntensity(0);
+    }
+  }
+
+  private handleZombiePassed = () => {
+    const { justBrokeRecord } = this.scoreManager.increment();
+    const score = this.scoreManager.current;
+    this.counter.updateCounter(score, this.scoreManager.highScore);
+
+    const isMilestone = score > 0 && score % 5 === 0;
+    if (justBrokeRecord) {
+      this.sfx.playNewRecord();
+      this.showFloatingBanner("NEW BEST!", "#FFD700", isMilestone ? 200 : 120, 74);
+      if (isMilestone) {
+        this.showFloatingBanner(`${score}!`, "#FFD700", 110, 96);
+      }
+    } else if (isMilestone) {
+      this.sfx.playMilestone();
+      this.showFloatingBanner(`${score}!`, "#FFD700", 120, 100);
+    } else {
+      this.sfx.playScore();
+    }
+
+    const { every, multiplier, max } = this.speedRamp;
+    if (score > 0 && score % every === 0) {
+      if (this.zombieSpeed < max) {
+        this.zombieSpeed = Math.min(max, this.zombieSpeed * multiplier);
+        this.syncRunAnimationSpeed();
       }
     }
 
-    if (this.checkCollision()) {
-      this.handleCollision();
+    this.syncAtmosphere(score);
+  };
+
+  moveZombie = (ticker: Ticker) => {
+    const dt = this.getDeltaTime(ticker);
+    this.zombieSpawner.update(
+      dt,
+      ticker.deltaMS,
+      this.zombieSpeed,
+      this.initialZombieSpeed,
+      this.handleZombiePassed
+    );
+
+    const collidedZombie = this.zombieSpawner.checkCollision(
+      this.homeless.hitBoxContainer.getBounds()
+    );
+    if (collidedZombie) {
+      this.handleCollision(collidedZombie);
     }
   };
 
-  parallaxAnimation = () => {
+  parallaxAnimation = (ticker: Ticker) => {
+    const dt = this.getDeltaTime(ticker);
     for (let i = 0; i < this.bg.bgElements.length; i++) {
-      this.bg.bgElements[i].tilePosition.x -= this.zombieSpeed * BG_CONSTANTS[i].speed;
+      this.bg.bgElements[i].tilePosition.x -=
+        this.zombieSpeed * BG_CONSTANTS[i].speed * dt;
     }
+
+    // Scroll street props at exact wall/ground speed
+    const groundSpeed = BG_CONSTANTS[0].speed;
+    this.bg.props.update(this.zombieSpeed * groundSpeed * dt);
   };
+
+  private triggerJumpFeedback(jumpNumber: number) {
+    this.homeless.setAnimation(HomelessType.JUMP);
+    this.sfx.playJump(jumpNumber);
+
+    const feetX = this.homeless.container.x - 13;
+    const feetY = this.homeless.container.y + 120;
+    if (jumpNumber === 1) {
+      this.effects.spawnDust(feetX, feetY, 7, false);
+    } else {
+      this.effects.spawnDoubleJumpRing(feetX, feetY);
+    }
+  }
 
   handleJump() {
-    if (this.state !== GameState.PLAYING) return;
+    if (this.state !== GameState.PLAYING || this.isPaused) return;
 
-    if (this.jumpController.jump()) {
-      this.homeless.setAnimation(HomelessType.JUMP);
+    const jumpNumber = this.jumpController.jump();
+    if (jumpNumber > 0) {
+      this.triggerJumpFeedback(jumpNumber);
     }
   }
 
-  applyJumpPhysics = () => {
-    if (!this.jumpController.isJumping) return;
+  handleJumpRelease() {
+    if (this.state !== GameState.PLAYING || this.isPaused) return;
+    this.jumpController.releaseJump();
+  }
 
-    this.homeless.container.y = this.jumpController.update(
+  handleFastFall() {
+    if (this.state !== GameState.PLAYING || this.isPaused) return;
+    if (this.jumpController.triggerFastFall()) {
+      this.sfx.playFastFall();
+      this.effects.spawnFastFallTrail(
+        this.homeless.container.x - 13,
+        this.homeless.container.y + 60
+      );
+    }
+  }
+
+  applyJumpPhysics = (ticker: Ticker) => {
+    const dt = this.getDeltaTime(ticker);
+    const result = this.jumpController.update(
       this.homeless.container.y,
-      HOMELESS_CONSTANTS.container.y
+      HOMELESS_CONSTANTS.container.y,
+      dt,
+      ticker.deltaMS
     );
 
-    if (!this.jumpController.isJumping) {
-      this.homeless.setAnimation(HomelessType.RUN);
+    this.homeless.container.y = result.y;
+
+    if (result.landed) {
+      const feetX = this.homeless.container.x - 13;
+      const feetY = HOMELESS_CONSTANTS.container.y + 120;
+      this.effects.spawnDust(
+        feetX,
+        feetY,
+        result.wasFastFall ? 14 : 6,
+        result.wasFastFall
+      );
+      this.sfx.playLand(result.wasFastFall);
+
+      if (result.wasFastFall) {
+        this.effects.triggerShake(4, 100);
+      }
+
+      if (result.autoJumped) {
+        this.triggerJumpFeedback(1);
+      } else {
+        this.homeless.setAnimation(HomelessType.RUN);
+      }
     }
   };
 
-  checkCollision() {
-    const homelessBounds = this.homeless.hitBoxContainer.getBounds();
-    const zombieBounds = this.zombie.hitBoxContainer.getBounds();
-
-    return (
-      homelessBounds.x + homelessBounds.width > zombieBounds.x &&
-      homelessBounds.x < zombieBounds.x + zombieBounds.width &&
-      homelessBounds.y + homelessBounds.height > zombieBounds.y &&
-      homelessBounds.y < zombieBounds.y + zombieBounds.height
-    );
-  }
-
-  handleCollision() {
+  handleCollision(attacker: Zombie) {
     this.state = GameState.DYING;
     this.counter.container.visible = false;
-    this.zombie.container.x += this.collisionKnockback;
+    this.zombieSpawner.freezeAllExcept(attacker);
+    attacker.container.x += this.collisionKnockback;
     this.homeless.container.x -= this.collisionKnockback;
     this.homeless.container.y = HOMELESS_CONSTANTS.container.y;
     this.jumpController.reset();
 
-    this.zombie.setAnimation(ZombieType.ATTACK);
+    this.sfx.playHit();
+    this.effects.triggerShake(14, 320);
+    this.effects.triggerHitFlash();
+    this.effects.spawnDust(
+      this.homeless.container.x - 13,
+      HOMELESS_CONSTANTS.container.y + 120,
+      12,
+      true
+    );
+
+    attacker.setAnimation(ZombieType.ATTACK);
 
     this.ticker.remove(this.applyJumpPhysics);
     this.ticker.remove(this.moveZombie);
     this.ticker.remove(this.parallaxAnimation);
 
-    void this.runDeathSequence();
+    void this.runDeathSequence(attacker);
   }
 
   resetGame = () => {
+    this.sfx.playClick();
+    this.ticker.remove(this.makeDark);
     this.counter.container.visible = true;
-    this.zombie.container.x = this.zombieIdleX;
+    this.zombieSpawner.resetForGreeting(this.zombieIdleX);
     this.homeless.container.x = this.homelessRunInX;
     this.zombieSpeed = this.initialZombieSpeed;
+    this.syncRunAnimationSpeed();
+    this.effects.clear();
+    this.bg.setAtmosphereStage(0, true);
     this.state = GameState.INTRO;
     this.jumpController.reset();
     this.scoreManager.reset();
     this.counter.updateCounter(0, this.scoreManager.highScore);
-    this.gameOverPopUp.container.removeChildren();
+    this.gameOverPopUp.clear();
+    if (this.gameOverPopUp.container.parent) {
+      this.container.removeChild(this.gameOverPopUp.container);
+    }
     this.container.removeChild(this.darkBg);
 
     void this.runGreetingAndStart();
@@ -240,6 +443,10 @@ export class Layout {
 
   async runIntroSequence() {
     sound.play("my-sound");
+    if (!this.soundOn || this.isPaused) {
+      sound.muteAll();
+      this.sfx.setMuted(true);
+    }
 
     await this.moveHomelessIn();
     this.zombie.setAnimation(ZombieType.WALK);
@@ -260,8 +467,9 @@ export class Layout {
 
   private moveHomelessIn(): Promise<void> {
     return new Promise((resolve) => {
-      const step = () => {
-        this.homeless.container.x += this.homelessAppearanceSpeed;
+      const step = (ticker: Ticker) => {
+        const dt = this.getDeltaTime(ticker);
+        this.homeless.container.x += this.homelessAppearanceSpeed * dt;
         if (this.homeless.container.x >= this.homelessRunInX) {
           this.homeless.container.x = this.homelessRunInX;
           this.ticker.remove(step);
@@ -274,8 +482,9 @@ export class Layout {
 
   private moveZombieIn(): Promise<void> {
     return new Promise((resolve) => {
-      const step = () => {
-        this.zombie.container.x -= this.zombieAppearanceSpeed;
+      const step = (ticker: Ticker) => {
+        const dt = this.getDeltaTime(ticker);
+        this.zombie.container.x -= this.zombieAppearanceSpeed * dt;
         if (this.zombie.container.x <= this.zombieIdleX) {
           this.zombie.container.x = this.zombieIdleX;
           this.ticker.remove(step);
@@ -305,32 +514,34 @@ export class Layout {
 
   private beginRun() {
     this.state = GameState.PLAYING;
-    this.zombie.setAnimation(ZombieType.RUN);
+    this.zombieSpawner.startRun(this.zombieSpeed, this.initialZombieSpeed);
+    this.syncRunAnimationSpeed();
     this.homeless.setAnimation(HomelessType.RUN);
     this.ticker.add(this.applyJumpPhysics);
     this.ticker.add(this.moveZombie);
     this.ticker.add(this.parallaxAnimation);
   }
 
-  private playZombieEating(times: number): Promise<void> {
+  private playZombieEating(times: number, actor: Zombie = this.zombie): Promise<void> {
     return new Promise((resolve) => {
-      this.zombie.setAnimation(ZombieType.EAT);
-      if (!this.zombie.sprite) {
+      actor.setAnimation(ZombieType.EAT);
+      if (!actor.sprite) {
         resolve();
         return;
       }
 
       let count = 1;
-      this.zombie.sprite.onComplete = () => {
-        if (!this.zombie.sprite) {
+      actor.sprite.onComplete = () => {
+        if (!actor.sprite) {
           resolve();
           return;
         }
 
         if (count < times) {
-          this.zombie.sprite.gotoAndPlay(0);
+          actor.sprite.gotoAndPlay(0);
           count++;
         } else {
+          actor.sprite.onComplete = undefined;
           resolve();
         }
       };
@@ -344,7 +555,7 @@ export class Layout {
     await tickerDelay(this.ticker, 2000);
   }
 
-  private async runDeathSequence() {
+  private async runDeathSequence(attacker: Zombie) {
     this.homeless.setAnimation(HomelessType.HURT);
     if (this.homeless.sprite) {
       await playAnimationAndWait(this.homeless.sprite);
@@ -355,7 +566,12 @@ export class Layout {
       await playAnimationAndWait(this.homeless.sprite);
     }
 
-    await this.playZombieEating(2);
+    if (attacker.variant === ZombieVariant.WILD) {
+      await this.playZombieEating(2, attacker);
+    } else {
+      attacker.setAnimation(ZombieType.IDLE);
+      await tickerDelay(this.ticker, 500);
+    }
 
     this.gameEnd();
   }
@@ -375,14 +591,16 @@ export class Layout {
   addGameOverPopUp() {
     this.gameOverPopUp.drawGameOverPopUp(
       this.scoreManager.current,
-      this.scoreManager.highScore
+      this.scoreManager.highScore,
+      this.scoreManager.isNewRecord
     );
     this.container.addChild(this.gameOverPopUp.container);
   }
 
-  makeDark = () => {
+  makeDark = (ticker: Ticker) => {
+    const dt = this.getDeltaTime(ticker);
     if (this.darkBg.alpha < 0.7) {
-      this.darkBg.alpha += 0.05;
+      this.darkBg.alpha = Math.min(0.7, this.darkBg.alpha + 0.05 * dt);
     } else {
       this.ticker.remove(this.makeDark);
     }
@@ -395,21 +613,24 @@ export class Layout {
     this.ticker.add(this.makeDark);
   }
 
-  private showMilestone(score: number) {
-    if (score === 0 || score % 5 !== 0) return;
-
+  private showFloatingBanner(
+    label: string,
+    color: string,
+    y: number,
+    fontSize: number
+  ) {
     const text = new Text({
-      text: `${score}!`,
+      text: label,
       style: {
         fontFamily: "Bungeespice Regular",
-        fontSize: 100,
-        fill: "#FFD700",
+        fontSize,
+        fill: color,
         stroke: { color: "#000000", width: 4 },
       },
     });
 
     text.anchor.set(0.5);
-    text.position.set(GAME_CONSTANTS.width / 2, 120);
+    text.position.set(GAME_CONSTANTS.width / 2, y);
     text.alpha = 0;
     text.scale.set(0.5);
     this.container.addChild(text);
@@ -417,16 +638,17 @@ export class Layout {
     let phase: "in" | "hold" | "out" = "in";
     let holdElapsed = 0;
 
-    const animate = () => {
+    const animate = (ticker: Ticker) => {
+      const dt = this.getDeltaTime(ticker);
       if (phase === "in") {
-        text.alpha = Math.min(1, text.alpha + 0.1);
-        text.scale.set(Math.min(1, text.scale.x + 0.05));
+        text.alpha = Math.min(1, text.alpha + 0.1 * dt);
+        text.scale.set(Math.min(1, text.scale.x + 0.05 * dt));
         if (text.alpha >= 1) phase = "hold";
       } else if (phase === "hold") {
-        holdElapsed += this.ticker.deltaMS;
-        if (holdElapsed >= 400) phase = "out";
+        holdElapsed += ticker.deltaMS;
+        if (holdElapsed >= 500) phase = "out";
       } else {
-        text.alpha = Math.max(0, text.alpha - 0.05);
+        text.alpha = Math.max(0, text.alpha - 0.05 * dt);
         if (text.alpha <= 0) {
           this.ticker.remove(animate);
           this.container.removeChild(text);

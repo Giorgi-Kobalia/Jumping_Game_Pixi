@@ -1,4 +1,4 @@
-import { Application, Assets } from "pixi.js";
+import { Application, Assets, FederatedPointerEvent } from "pixi.js";
 import { Layout } from "./classes";
 import { bg_manifest, homeless_manifest, zombie_manifest } from "./manifests";
 import { fitToScreen } from "./functions";
@@ -10,20 +10,26 @@ const layout = new Layout();
 const gameScene = document.getElementById("app");
 const rotateMessage = document.getElementById("rotate-message");
 
-function checkOrientation() {
-  if (window.innerWidth < window.innerHeight) {
-    gameScene?.classList.add("hiden");
-    rotateMessage?.classList.remove("hiden");
+function syncPauseState() {
+  const isPortrait = window.innerWidth < window.innerHeight;
+
+  if (isPortrait) {
+    gameScene?.classList.add("hidden");
+    rotateMessage?.classList.remove("hidden");
+  } else {
+    gameScene?.classList.remove("hidden");
+    rotateMessage?.classList.add("hidden");
+  }
+
+  if (isPortrait || document.hidden) {
     layout.pauseGame();
   } else {
-    gameScene?.classList.remove("hiden");
-    rotateMessage?.classList.add("hiden");
     layout.resumeGame();
   }
 }
 
 function handleResize() {
-  checkOrientation();
+  syncPauseState();
   fitToScreen({
     container: layout.container,
     designWidth: GAME_CONSTANTS.width,
@@ -33,6 +39,7 @@ function handleResize() {
 
 window.addEventListener("resize", handleResize);
 window.addEventListener("orientationchange", handleResize);
+document.addEventListener("visibilitychange", syncPauseState);
 handleResize();
 
 function goFullscreen() {
@@ -89,13 +96,61 @@ async function startGame() {
 
     handleResize();
 
+    const isJumpKey = (code: string) =>
+      code === "Space" || code === "ArrowUp" || code === "KeyW";
+    const isFastFallKey = (code: string) =>
+      code === "ArrowDown" || code === "KeyS";
+
     window.addEventListener("keydown", (e) => {
-      if (e.code === "Space") layout.handleJump();
+      if (e.repeat) return;
+
+      if (isJumpKey(e.code)) {
+        e.preventDefault();
+        layout.handleJump();
+      } else if (isFastFallKey(e.code)) {
+        e.preventDefault();
+        layout.handleFastFall();
+      } else if (import.meta.env.DEV && e.code === "KeyH") {
+        layout.toggleDebugHitBoxes();
+      }
     });
 
-    layout.container.on("pointertap", () => {
+    window.addEventListener("keyup", (e) => {
+      if (isJumpKey(e.code)) {
+        layout.handleJumpRelease();
+      }
+    });
+
+    let pointerStartY: number | null = null;
+    let fastFallTriggeredInSwipe = false;
+    const SWIPE_DOWN_THRESHOLD = 36;
+
+    layout.container.on("pointerdown", (e: FederatedPointerEvent) => {
+      pointerStartY = e.global.y;
+      fastFallTriggeredInSwipe = false;
       layout.handleJump();
     });
+
+    layout.container.on("pointermove", (e: FederatedPointerEvent) => {
+      if (pointerStartY === null || fastFallTriggeredInSwipe) return;
+      if (e.global.y - pointerStartY >= SWIPE_DOWN_THRESHOLD) {
+        fastFallTriggeredInSwipe = true;
+        layout.handleFastFall();
+      }
+    });
+
+    const handlePointerEnd = () => {
+      if (pointerStartY === null) return;
+      pointerStartY = null;
+      if (!fastFallTriggeredInSwipe) {
+        layout.handleJumpRelease();
+      }
+      fastFallTriggeredInSwipe = false;
+    };
+
+    layout.container.on("pointerup", handlePointerEnd);
+    layout.container.on("pointerupoutside", handlePointerEnd);
+    layout.container.on("pointercancel", handlePointerEnd);
   } catch (err) {
     console.error("Failed to load game assets:", err);
     if (gameScene) {

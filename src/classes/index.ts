@@ -6,4 +6,8 @@ export * from "./zombie.class";
 export * from "./counter.class";
 export * from "./game-over.class";
 export * from "./bg.class";
+export * from "./bg-props.class";
 export * from "./score-manager.class";
+export * from "./sfx-manager.class";
+export * from "./effects-manager.class";
+export * from "./zombie-spawner.class";

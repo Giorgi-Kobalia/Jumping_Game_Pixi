@@ -1,4 +1,4 @@
-import { ZombieType } from "../types";
+import { ZombieType, ZombieVariant } from "../types";
 
 export const ZOMBIE_CONSTANTS = {
   zombie: {
@@ -10,6 +10,39 @@ export const ZOMBIE_CONSTANTS = {
     y: 440,
   },
 };
+
+export type ZombieVariantConfig = {
+  size: { width: number; height: number };
+  yOffset: number;
+  hitBox: { width: number; height: number; offsetX: number; offsetY?: number };
+  defaultSpeedMultiplier: number;
+  moveAnimation: ZombieType;
+};
+
+export const ZOMBIE_VARIANT_CONFIGS: Record<ZombieVariant, ZombieVariantConfig> =
+  {
+    [ZombieVariant.WILD]: {
+      size: { width: 196, height: 196 },
+      yOffset: 0,
+      hitBox: { width: 30, height: 100, offsetX: -50 },
+      defaultSpeedMultiplier: 0.78,
+      moveAnimation: ZombieType.WALK,
+    },
+    [ZombieVariant.WOMAN]: {
+      size: { width: 196, height: 196 },
+      yOffset: 0,
+      hitBox: { width: 28, height: 100, offsetX: -50 },
+      defaultSpeedMultiplier: 1.0,
+      moveAnimation: ZombieType.RUN,
+    },
+    [ZombieVariant.MAN]: {
+      size: { width: 204, height: 204 },
+      yOffset: -4,
+      hitBox: { width: 34, height: 106, offsetX: -48 },
+      defaultSpeedMultiplier: 1.24,
+      moveAnimation: ZombieType.RUN,
+    },
+  };
 
 export const ZOMBIE_ANIMATION = {
   [ZombieType.ATTACK]: {

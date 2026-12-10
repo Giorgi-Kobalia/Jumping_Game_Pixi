@@ -21,6 +21,7 @@ export type CharacterConfig<T extends string> = {
   animations: Record<T, AnimationPropsType>;
   initialAnimation: T;
   mirrored?: boolean;
+  assetKeyResolver?: (type: T) => string;
 };
 
 export class Character<T extends string> {
@@ -28,6 +29,9 @@ export class Character<T extends string> {
   public hitBoxContainer = new Container();
   public sprite?: AnimatedSprite;
   private sprites: Partial<Record<T, AnimatedSprite>> = {};
+  private hitBoxGraphic?: Graphics;
+  private debugHitBox = false;
+  private wasPlayingBeforePause = false;
 
   constructor(private config: CharacterConfig<T>) {}
 
@@ -37,7 +41,10 @@ export class Character<T extends string> {
 
   draw() {
     for (const type of Object.keys(this.config.animations) as T[]) {
-      const texture = Assets.get(type);
+      const assetKey = this.config.assetKeyResolver
+        ? this.config.assetKeyResolver(type)
+        : type;
+      const texture = Assets.get(assetKey);
       const sprite = AnimatedSprite.fromFrames(texture.data.animations["frames"]);
 
       sprite.setSize(this.config.defaultSize.width, this.config.defaultSize.height);
@@ -63,13 +70,34 @@ export class Character<T extends string> {
   setHitBox() {
     if (!this.sprite) return;
 
-    const { width, height, offsetX, offsetY = 0 } = this.config.hitBox;
-    const hitbox = new Graphics();
-    hitbox.rect(0, 0, width, height).fill("transparent");
+    const { offsetX, offsetY = 0 } = this.config.hitBox;
+    this.hitBoxGraphic = new Graphics();
+    this.renderHitBox();
 
     this.hitBoxContainer.position.set(offsetX, offsetY);
-    this.hitBoxContainer.addChild(hitbox);
+    this.hitBoxContainer.addChild(this.hitBoxGraphic);
     this.container.addChild(this.hitBoxContainer);
+  }
+
+  setDebugHitBox(visible: boolean) {
+    this.debugHitBox = visible;
+    this.renderHitBox();
+  }
+
+  private renderHitBox() {
+    if (!this.hitBoxGraphic) return;
+
+    const { width, height } = this.config.hitBox;
+    this.hitBoxGraphic.clear();
+
+    if (this.debugHitBox) {
+      this.hitBoxGraphic
+        .rect(0, 0, width, height)
+        .fill({ color: 0xff0000, alpha: 0.25 })
+        .stroke({ color: 0xff0000, width: 2 });
+    } else {
+      this.hitBoxGraphic.rect(0, 0, width, height).fill("transparent");
+    }
   }
 
   setAnimation(type: T) {
@@ -81,16 +109,42 @@ export class Character<T extends string> {
       return;
     }
 
-    if (this.sprite) this.sprite.visible = false;
+    if (this.sprite) {
+      this.sprite.stop();
+      this.sprite.visible = false;
+    }
 
     this.sprite = next;
     this.sprite.visible = true;
     this.sprite.gotoAndPlay(this.config.animations[type].gotoAndPlay);
   }
 
+  pauseAnimation() {
+    if (!this.sprite) return;
+    this.wasPlayingBeforePause = this.sprite.playing;
+    if (this.sprite.playing) {
+      this.sprite.stop();
+    }
+  }
+
+  resumeAnimation() {
+    if (!this.sprite) return;
+    if (this.wasPlayingBeforePause) {
+      this.sprite.play();
+      this.wasPlayingBeforePause = false;
+    }
+  }
+
   setSize(size: SizeType) {
     if (!this.sprite) return;
     this.sprite.setSize(size.width, size.height);
+  }
+
+  setAnimationSpeedMultiplier(type: T, multiplier: number) {
+    const targetSprite = this.sprites[type];
+    if (!targetSprite) return;
+    targetSprite.animationSpeed =
+      this.config.animations[type].animationSpeed * multiplier;
   }
 
   setPosition(position: PositionType) {

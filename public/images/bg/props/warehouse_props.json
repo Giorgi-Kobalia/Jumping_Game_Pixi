@@ -1,0 +1,575 @@
+{
+    "frames":  {
+                   "cardboard_stack":  {
+                                           "frame":  {
+                                                         "x":  2,
+                                                         "y":  2,
+                                                         "w":  32,
+                                                         "h":  111
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  32,
+                                                                    "h":  111
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  32,
+                                                              "h":  111
+                                                          }
+                                       },
+                   "container_red":  {
+                                         "frame":  {
+                                                       "x":  36,
+                                                       "y":  2,
+                                                       "w":  128,
+                                                       "h":  64
+                                                   },
+                                         "rotated":  false,
+                                         "trimmed":  false,
+                                         "spriteSourceSize":  {
+                                                                  "x":  0,
+                                                                  "y":  0,
+                                                                  "w":  128,
+                                                                  "h":  64
+                                                              },
+                                         "sourceSize":  {
+                                                            "w":  128,
+                                                            "h":  64
+                                                        }
+                                     },
+                   "container_beige":  {
+                                           "frame":  {
+                                                         "x":  166,
+                                                         "y":  2,
+                                                         "w":  128,
+                                                         "h":  64
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  128,
+                                                                    "h":  64
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  128,
+                                                              "h":  64
+                                                          }
+                                       },
+                   "forklift":  {
+                                    "frame":  {
+                                                  "x":  296,
+                                                  "y":  2,
+                                                  "w":  112,
+                                                  "h":  64
+                                              },
+                                    "rotated":  false,
+                                    "trimmed":  false,
+                                    "spriteSourceSize":  {
+                                                             "x":  0,
+                                                             "y":  0,
+                                                             "w":  112,
+                                                             "h":  64
+                                                         },
+                                    "sourceSize":  {
+                                                       "w":  112,
+                                                       "h":  64
+                                                   }
+                                },
+                   "pallet_jack":  {
+                                       "frame":  {
+                                                     "x":  410,
+                                                     "y":  2,
+                                                     "w":  68,
+                                                     "h":  64
+                                                 },
+                                       "rotated":  false,
+                                       "trimmed":  false,
+                                       "spriteSourceSize":  {
+                                                                "x":  0,
+                                                                "y":  0,
+                                                                "w":  68,
+                                                                "h":  64
+                                                            },
+                                       "sourceSize":  {
+                                                          "w":  68,
+                                                          "h":  64
+                                                      }
+                                   },
+                   "container_front":  {
+                                           "frame":  {
+                                                         "x":  2,
+                                                         "y":  115,
+                                                         "w":  64,
+                                                         "h":  64
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  64,
+                                                                    "h":  64
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  64,
+                                                              "h":  64
+                                                          }
+                                       },
+                   "scaffold_broken":  {
+                                           "frame":  {
+                                                         "x":  68,
+                                                         "y":  115,
+                                                         "w":  64,
+                                                         "h":  64
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  64,
+                                                                    "h":  64
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  64,
+                                                              "h":  64
+                                                          }
+                                       },
+                   "scaffold_double":  {
+                                           "frame":  {
+                                                         "x":  134,
+                                                         "y":  115,
+                                                         "w":  64,
+                                                         "h":  64
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  64,
+                                                                    "h":  64
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  64,
+                                                              "h":  64
+                                                          }
+                                       },
+                   "scaffold_single":  {
+                                           "frame":  {
+                                                         "x":  200,
+                                                         "y":  115,
+                                                         "w":  64,
+                                                         "h":  64
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  64,
+                                                                    "h":  64
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  64,
+                                                              "h":  64
+                                                          }
+                                       },
+                   "metal_panel":  {
+                                       "frame":  {
+                                                     "x":  266,
+                                                     "y":  115,
+                                                     "w":  48,
+                                                     "h":  64
+                                                 },
+                                       "rotated":  false,
+                                       "trimmed":  false,
+                                       "spriteSourceSize":  {
+                                                                "x":  0,
+                                                                "y":  0,
+                                                                "w":  48,
+                                                                "h":  64
+                                                            },
+                                       "sourceSize":  {
+                                                          "w":  48,
+                                                          "h":  64
+                                                      }
+                                   },
+                   "ladder":  {
+                                  "frame":  {
+                                                "x":  316,
+                                                "y":  115,
+                                                "w":  24,
+                                                "h":  64
+                                            },
+                                  "rotated":  false,
+                                  "trimmed":  false,
+                                  "spriteSourceSize":  {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "w":  24,
+                                                           "h":  64
+                                                       },
+                                  "sourceSize":  {
+                                                     "w":  24,
+                                                     "h":  64
+                                                 }
+                              },
+                   "mop_bucket":  {
+                                      "frame":  {
+                                                    "x":  342,
+                                                    "y":  115,
+                                                    "w":  43,
+                                                    "h":  53
+                                                },
+                                      "rotated":  false,
+                                      "trimmed":  false,
+                                      "spriteSourceSize":  {
+                                                               "x":  0,
+                                                               "y":  0,
+                                                               "w":  43,
+                                                               "h":  53
+                                                           },
+                                      "sourceSize":  {
+                                                         "w":  43,
+                                                         "h":  53
+                                                     }
+                                  },
+                   "hand_truck":  {
+                                      "frame":  {
+                                                    "x":  387,
+                                                    "y":  115,
+                                                    "w":  32,
+                                                    "h":  52
+                                                },
+                                      "rotated":  false,
+                                      "trimmed":  false,
+                                      "spriteSourceSize":  {
+                                                               "x":  0,
+                                                               "y":  0,
+                                                               "w":  32,
+                                                               "h":  52
+                                                           },
+                                      "sourceSize":  {
+                                                         "w":  32,
+                                                         "h":  52
+                                                     }
+                                  },
+                   "barrel_tan":  {
+                                      "frame":  {
+                                                    "x":  421,
+                                                    "y":  115,
+                                                    "w":  25,
+                                                    "h":  39
+                                                },
+                                      "rotated":  false,
+                                      "trimmed":  false,
+                                      "spriteSourceSize":  {
+                                                               "x":  0,
+                                                               "y":  0,
+                                                               "w":  25,
+                                                               "h":  39
+                                                           },
+                                      "sourceSize":  {
+                                                         "w":  25,
+                                                         "h":  39
+                                                     }
+                                  },
+                   "barrel_red_rusty":  {
+                                            "frame":  {
+                                                          "x":  448,
+                                                          "y":  115,
+                                                          "w":  25,
+                                                          "h":  39
+                                                      },
+                                            "rotated":  false,
+                                            "trimmed":  false,
+                                            "spriteSourceSize":  {
+                                                                     "x":  0,
+                                                                     "y":  0,
+                                                                     "w":  25,
+                                                                     "h":  39
+                                                                 },
+                                            "sourceSize":  {
+                                                               "w":  25,
+                                                               "h":  39
+                                                           }
+                                        },
+                   "barrel_tan_rusty":  {
+                                            "frame":  {
+                                                          "x":  475,
+                                                          "y":  115,
+                                                          "w":  25,
+                                                          "h":  39
+                                                      },
+                                            "rotated":  false,
+                                            "trimmed":  false,
+                                            "spriteSourceSize":  {
+                                                                     "x":  0,
+                                                                     "y":  0,
+                                                                     "w":  25,
+                                                                     "h":  39
+                                                                 },
+                                            "sourceSize":  {
+                                                               "w":  25,
+                                                               "h":  39
+                                                           }
+                                        },
+                   "barrel_red":  {
+                                      "frame":  {
+                                                    "x":  2,
+                                                    "y":  181,
+                                                    "w":  25,
+                                                    "h":  39
+                                                },
+                                      "rotated":  false,
+                                      "trimmed":  false,
+                                      "spriteSourceSize":  {
+                                                               "x":  0,
+                                                               "y":  0,
+                                                               "w":  25,
+                                                               "h":  39
+                                                           },
+                                      "sourceSize":  {
+                                                         "w":  25,
+                                                         "h":  39
+                                                     }
+                                  },
+                   "crate_slatted":  {
+                                         "frame":  {
+                                                       "x":  29,
+                                                       "y":  181,
+                                                       "w":  32,
+                                                       "h":  32
+                                                   },
+                                         "rotated":  false,
+                                         "trimmed":  false,
+                                         "spriteSourceSize":  {
+                                                                  "x":  0,
+                                                                  "y":  0,
+                                                                  "w":  32,
+                                                                  "h":  32
+                                                              },
+                                         "sourceSize":  {
+                                                            "w":  32,
+                                                            "h":  32
+                                                        }
+                                     },
+                   "cardboard_box_1":  {
+                                           "frame":  {
+                                                         "x":  63,
+                                                         "y":  181,
+                                                         "w":  32,
+                                                         "h":  32
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  32,
+                                                                    "h":  32
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  32,
+                                                              "h":  32
+                                                          }
+                                       },
+                   "cardboard_box_2":  {
+                                           "frame":  {
+                                                         "x":  97,
+                                                         "y":  181,
+                                                         "w":  32,
+                                                         "h":  32
+                                                     },
+                                           "rotated":  false,
+                                           "trimmed":  false,
+                                           "spriteSourceSize":  {
+                                                                    "x":  0,
+                                                                    "y":  0,
+                                                                    "w":  32,
+                                                                    "h":  32
+                                                                },
+                                           "sourceSize":  {
+                                                              "w":  32,
+                                                              "h":  32
+                                                          }
+                                       },
+                   "crate_braced":  {
+                                        "frame":  {
+                                                      "x":  131,
+                                                      "y":  181,
+                                                      "w":  32,
+                                                      "h":  32
+                                                  },
+                                        "rotated":  false,
+                                        "trimmed":  false,
+                                        "spriteSourceSize":  {
+                                                                 "x":  0,
+                                                                 "y":  0,
+                                                                 "w":  32,
+                                                                 "h":  32
+                                                             },
+                                        "sourceSize":  {
+                                                           "w":  32,
+                                                           "h":  32
+                                                       }
+                                    },
+                   "canister_green":  {
+                                          "frame":  {
+                                                        "x":  165,
+                                                        "y":  181,
+                                                        "w":  21,
+                                                        "h":  26
+                                                    },
+                                          "rotated":  false,
+                                          "trimmed":  false,
+                                          "spriteSourceSize":  {
+                                                                   "x":  0,
+                                                                   "y":  0,
+                                                                   "w":  21,
+                                                                   "h":  26
+                                                               },
+                                          "sourceSize":  {
+                                                             "w":  21,
+                                                             "h":  26
+                                                         }
+                                      },
+                   "canister_rusty":  {
+                                          "frame":  {
+                                                        "x":  188,
+                                                        "y":  181,
+                                                        "w":  21,
+                                                        "h":  25
+                                                    },
+                                          "rotated":  false,
+                                          "trimmed":  false,
+                                          "spriteSourceSize":  {
+                                                                   "x":  0,
+                                                                   "y":  0,
+                                                                   "w":  21,
+                                                                   "h":  25
+                                                               },
+                                          "sourceSize":  {
+                                                             "w":  21,
+                                                             "h":  25
+                                                         }
+                                      },
+                   "crate_shallow":  {
+                                         "frame":  {
+                                                       "x":  211,
+                                                       "y":  181,
+                                                       "w":  32,
+                                                       "h":  16
+                                                   },
+                                         "rotated":  false,
+                                         "trimmed":  false,
+                                         "spriteSourceSize":  {
+                                                                  "x":  0,
+                                                                  "y":  0,
+                                                                  "w":  32,
+                                                                  "h":  16
+                                                              },
+                                         "sourceSize":  {
+                                                            "w":  32,
+                                                            "h":  16
+                                                        }
+                                     },
+                   "crate_broken":  {
+                                        "frame":  {
+                                                      "x":  245,
+                                                      "y":  181,
+                                                      "w":  32,
+                                                      "h":  16
+                                                  },
+                                        "rotated":  false,
+                                        "trimmed":  false,
+                                        "spriteSourceSize":  {
+                                                                 "x":  0,
+                                                                 "y":  0,
+                                                                 "w":  32,
+                                                                 "h":  16
+                                                             },
+                                        "sourceSize":  {
+                                                           "w":  32,
+                                                           "h":  16
+                                                       }
+                                    },
+                   "toolbox_red":  {
+                                       "frame":  {
+                                                     "x":  279,
+                                                     "y":  181,
+                                                     "w":  32,
+                                                     "h":  16
+                                                 },
+                                       "rotated":  false,
+                                       "trimmed":  false,
+                                       "spriteSourceSize":  {
+                                                                "x":  0,
+                                                                "y":  0,
+                                                                "w":  32,
+                                                                "h":  16
+                                                            },
+                                       "sourceSize":  {
+                                                          "w":  32,
+                                                          "h":  16
+                                                      }
+                                   },
+                   "toolbox_tan":  {
+                                       "frame":  {
+                                                     "x":  313,
+                                                     "y":  181,
+                                                     "w":  32,
+                                                     "h":  16
+                                                 },
+                                       "rotated":  false,
+                                       "trimmed":  false,
+                                       "spriteSourceSize":  {
+                                                                "x":  0,
+                                                                "y":  0,
+                                                                "w":  32,
+                                                                "h":  16
+                                                            },
+                                       "sourceSize":  {
+                                                          "w":  32,
+                                                          "h":  16
+                                                      }
+                                   },
+                   "pallet":  {
+                                  "frame":  {
+                                                "x":  347,
+                                                "y":  181,
+                                                "w":  32,
+                                                "h":  6
+                                            },
+                                  "rotated":  false,
+                                  "trimmed":  false,
+                                  "spriteSourceSize":  {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "w":  32,
+                                                           "h":  6
+                                                       },
+                                  "sourceSize":  {
+                                                     "w":  32,
+                                                     "h":  6
+                                                 }
+                              }
+               },
+    "meta":  {
+                 "app":  "Jumping_Game_Pixi_PropAtlas",
+                 "version":  "1.1",
+                 "image":  "warehouse_props.png",
+                 "format":  "RGBA8888",
+                 "size":  {
+                              "w":  512,
+                              "h":  222
+                          },
+                 "scale":  "1"
+             }
+}
