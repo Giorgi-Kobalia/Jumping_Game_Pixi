@@ -8,6 +8,7 @@ export const createTillingSprite = function (
   height: number
 ) {
   const texture = Assets.get(`${img}`);
+  texture.source.scaleMode = "nearest";
   const sprite = new TilingSprite({
     texture,
     width,

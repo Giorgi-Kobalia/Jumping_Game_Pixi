@@ -15,9 +15,4 @@ export const GAME_OVER_CONSTANTS = {
     wordWrap: true,
     wordWrapWidth: 400,
   },
-
-  container: {
-    x: 500,
-    y: 80,
-  },
 };

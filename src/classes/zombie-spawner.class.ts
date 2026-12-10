@@ -1,7 +1,12 @@
 import { Bounds, Container } from "pixi.js";
 import { Zombie } from "./zombie.class";
-import { ZOMBIE_CONSTANTS } from "../constants";
+import {
+  GAME_CONSTANTS,
+  ZOMBIE_CONSTANTS,
+  ZOMBIE_VARIANT_CONFIGS,
+} from "../constants";
 import { ZombieVariant } from "../types";
+import { ViewportMetrics } from "../functions";
 
 type WaveType = "single_wild" | "single_woman" | "single_man" | "pair";
 
@@ -21,7 +26,7 @@ export class ZombieSpawner {
   private spawnCooldownMs = 0;
   private waveBag: WaveType[] = [];
   private lastWave: WaveType | null = null;
-  private readonly spawnX = ZOMBIE_CONSTANTS.container.x;
+  private spawnX = ZOMBIE_CONSTANTS.container.x;
 
   constructor() {
     this._leadZombie = new Zombie(ZombieVariant.WILD);
@@ -44,6 +49,15 @@ export class ZombieSpawner {
       this.container.addChild(zombie.container);
       if (zombie !== this._leadZombie) {
         zombie.deactivate();
+      }
+    }
+  }
+
+  resize(viewport: ViewportMetrics) {
+    this.spawnX = Math.max(viewport.width, GAME_CONSTANTS.width) + 120;
+    for (const zombie of this.pool) {
+      if (!zombie.active && zombie.container.x > GAME_CONSTANTS.width - 10) {
+        zombie.container.x = this.spawnX;
       }
     }
   }
@@ -204,7 +218,10 @@ export class ZombieSpawner {
     initialSpeed: number
   ) {
     const effectiveRatio = (baseSpeed * zombie.speedMultiplier) / initialSpeed;
-    const animMultiplier = Math.max(0.75, 1 + (effectiveRatio - 1) * 0.55);
+    const animMultiplier = Math.min(
+      1.35,
+      Math.max(0.75, 1 + (effectiveRatio - 1) * 0.25)
+    );
     zombie.setAnimationSpeedMultiplier(zombie.moveAnimation, animMultiplier);
   }
 
@@ -239,7 +256,7 @@ export class ZombieSpawner {
         this.activateZombie(
           ZombieVariant.WILD,
           this.spawnX,
-          0.78,
+          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.WILD].defaultSpeedMultiplier,
           baseSpeed,
           initialSpeed
         );
@@ -249,7 +266,7 @@ export class ZombieSpawner {
         this.activateZombie(
           ZombieVariant.WOMAN,
           this.spawnX,
-          1.0,
+          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.WOMAN].defaultSpeedMultiplier,
           baseSpeed,
           initialSpeed
         );
@@ -259,7 +276,7 @@ export class ZombieSpawner {
         this.activateZombie(
           ZombieVariant.MAN,
           this.spawnX,
-          1.24,
+          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.MAN].defaultSpeedMultiplier,
           baseSpeed,
           initialSpeed
         );
@@ -270,7 +287,7 @@ export class ZombieSpawner {
         // Randomly spawn either a walking WILD pair or a running WOMAN pair
         const useWalkers = Math.random() < 0.5;
         const variant = useWalkers ? ZombieVariant.WILD : ZombieVariant.WOMAN;
-        const speedMult = useWalkers ? 0.8 : 0.96;
+        const speedMult = useWalkers ? 0.78 : 0.85;
 
         this.activateZombie(
           variant,

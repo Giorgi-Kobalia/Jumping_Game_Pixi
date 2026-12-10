@@ -30,20 +30,45 @@ function syncPauseState() {
 
 function handleResize() {
   syncPauseState();
-  fitToScreen({
+  const viewport = fitToScreen({
     container: layout.container,
     designWidth: GAME_CONSTANTS.width,
     designHeight: GAME_CONSTANTS.height,
   });
+  layout.resize(viewport);
 }
 
 window.addEventListener("resize", handleResize);
 window.addEventListener("orientationchange", handleResize);
 document.addEventListener("visibilitychange", syncPauseState);
+function isDocumentFullscreen(): boolean {
+  return Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+}
+
+const handleFullscreenChange = () => {
+  layout.updateFullscreenIcon(isDocumentFullscreen());
+  handleResize();
+};
+
+document.addEventListener("fullscreenchange", handleFullscreenChange);
+document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 handleResize();
 
-function goFullscreen() {
+function toggleFullscreen() {
   const elem = document.documentElement;
+
+  if (isDocumentFullscreen()) {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    } else if (document.mozCancelFullScreen) {
+      document.mozCancelFullScreen();
+    } else if (document.msExitFullscreen) {
+      document.msExitFullscreen();
+    }
+    return;
+  }
 
   if (elem.requestFullscreen) {
     elem
@@ -58,7 +83,7 @@ function goFullscreen() {
   }
 }
 
-document.addEventListener("click", goFullscreen, { once: true });
+layout.onToggleFullscreen = toggleFullscreen;
 
 async function startGame() {
   Assets.addBundle("sprites", {

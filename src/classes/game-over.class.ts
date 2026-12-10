@@ -5,23 +5,49 @@ import {
   Text,
   TextStyleOptions,
 } from "pixi.js";
-import { GAME_OVER_CONSTANTS } from "../constants";
+import { GAME_CONSTANTS, GAME_OVER_CONSTANTS } from "../constants";
+import { ViewportMetrics } from "../functions";
+
+const POPUP_WIDTH = 400;
+const POPUP_HEIGHT = 300;
 
 export class GameOver {
   public container = new Container();
   private _onClose: () => void = () => {};
   public restart?: Text;
+  private viewport: ViewportMetrics = {
+    width: GAME_CONSTANTS.width,
+    height: GAME_CONSTANTS.height,
+    topY: 0,
+    bottomY: GAME_CONSTANTS.height,
+    topExtra: 0,
+    bottomExtra: 0,
+    scale: 1,
+  };
 
   set onClose(fun: () => void) {
     this._onClose = fun;
   }
 
+  resize(viewport: ViewportMetrics) {
+    this.viewport = viewport;
+    this.positionCenter();
+  }
+
+  private positionCenter() {
+    this.container.pivot.set(POPUP_WIDTH / 2, POPUP_HEIGHT / 2);
+    this.container.position.set(
+      this.viewport.width / 2,
+      this.viewport.topY + this.viewport.height / 2
+    );
+  }
+
   drawGameOverPopUp(score: number, highScore: number, isNewRecord = false) {
     this.clear();
-    this.container.scale.set(1.5);
+    this.container.scale.set(1.25);
 
     const bg = new Graphics();
-    bg.rect(0, 0, 400, 300).fill("transparent");
+    bg.rect(0, 0, POPUP_WIDTH, POPUP_HEIGHT).fill("transparent");
 
     this.restart = new Text({
       text: `${GAME_OVER_CONSTANTS.restart_text}`,
@@ -35,10 +61,10 @@ export class GameOver {
     });
 
     gameOverText.anchor.set(0.5, 0);
-    gameOverText.position.set(bg.width / 2, isNewRecord ? 34 : 20);
+    gameOverText.position.set(POPUP_WIDTH / 2, isNewRecord ? 36 : 20);
 
     this.restart.anchor.set(0.5);
-    this.restart.position.set(bg.width / 2, 265);
+    this.restart.position.set(POPUP_WIDTH / 2, 260);
 
     this.restart.eventMode = "dynamic";
     this.restart.cursor = "pointer";
@@ -58,15 +84,12 @@ export class GameOver {
         },
       });
       badge.anchor.set(0.5, 0);
-      badge.position.set(bg.width / 2, -10);
+      badge.position.set(POPUP_WIDTH / 2, -10);
       badge.resolution = 2;
       this.container.addChild(badge);
     }
 
-    this.container.position.set(
-      GAME_OVER_CONSTANTS.container.x,
-      GAME_OVER_CONSTANTS.container.y
-    );
+    this.positionCenter();
 
     this.restart.on("pointerdown", (e: FederatedPointerEvent) => {
       e.stopPropagation();

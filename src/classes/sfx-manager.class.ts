@@ -4,6 +4,7 @@ export class SfxManager {
   private ctx: AudioContext | null = null;
   private muted = false;
   private noiseBuffer: AudioBuffer | null = null;
+  private thunderNoiseBuffer: AudioBuffer | null = null;
 
   private getContext(): AudioContext | null {
     if (this.muted) return null;
@@ -42,6 +43,28 @@ export class SfxManager {
       data[i] = Math.random() * 2 - 1;
     }
     this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private getThunderNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (
+      this.thunderNoiseBuffer &&
+      this.thunderNoiseBuffer.sampleRate === ctx.sampleRate
+    ) {
+      return this.thunderNoiseBuffer;
+    }
+
+    const length = Math.floor(ctx.sampleRate * 2.2);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    // Slightly smoothed brown-ish rumble noise for realistic thunder
+    let last = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.08 * white) / 1.08;
+      data[i] = last * 3.2;
+    }
+    this.thunderNoiseBuffer = buffer;
     return buffer;
   }
 
@@ -293,5 +316,66 @@ export class SfxManager {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.055);
+  }
+
+  playThunder(intensity = 0.6) {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const clamped = Math.max(0.15, Math.min(1, intensity));
+    const delay = 0.1 + (1 - clamped) * 0.25;
+    const start = ctx.currentTime + delay;
+    const duration = 1.1 + clamped * 0.9;
+
+    // Deep rolling thunder rumble
+    const rumble = ctx.createBufferSource();
+    rumble.buffer = this.getThunderNoiseBuffer(ctx);
+
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.frequency.setValueAtTime(160 + clamped * 120, start);
+    lowpass.frequency.exponentialRampToValueAtTime(52, start + duration);
+
+    const rumbleGain = ctx.createGain();
+    const peakVol = 0.07 + clamped * 0.13;
+    rumbleGain.gain.setValueAtTime(0.001, start);
+    rumbleGain.gain.linearRampToValueAtTime(peakVol, start + 0.08);
+    rumbleGain.gain.exponentialRampToValueAtTime(
+      peakVol * 0.45,
+      start + duration * 0.42
+    );
+    rumbleGain.gain.linearRampToValueAtTime(
+      peakVol * 0.62,
+      start + duration * 0.56
+    );
+    rumbleGain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+    rumble.connect(lowpass);
+    lowpass.connect(rumbleGain);
+    rumbleGain.connect(ctx.destination);
+    rumble.start(start);
+    rumble.stop(start + duration + 0.05);
+
+    // Subtle crisp crack for stronger lightning strikes
+    if (clamped >= 0.55) {
+      const crack = ctx.createBufferSource();
+      crack.buffer = this.getNoiseBuffer(ctx);
+
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = "bandpass";
+      bandpass.frequency.setValueAtTime(420, start);
+      bandpass.frequency.exponentialRampToValueAtTime(110, start + 0.22);
+
+      const crackGain = ctx.createGain();
+      crackGain.gain.setValueAtTime(0.001, start);
+      crackGain.gain.linearRampToValueAtTime(0.06 * clamped, start + 0.015);
+      crackGain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+
+      crack.connect(bandpass);
+      bandpass.connect(crackGain);
+      crackGain.connect(ctx.destination);
+      crack.start(start);
+      crack.stop(start + 0.26);
+    }
   }
 }

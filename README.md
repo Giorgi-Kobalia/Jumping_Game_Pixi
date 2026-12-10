@@ -12,10 +12,11 @@ Play it live: deployed via GitHub Pages from this repo's `main` branch.
   - **Woman Zombie** — medium-speed runner.
   - **Man Zombie** — fastest sprinter.
   - **Close Pair** — two zombies running close together to challenge timing and double-jumping.
-- **Layered parallax & industrial street scenery** — 9-layer parallax night city plus scrolling hand-crafted background vignettes (forklifts with cargo, shipping containers, scaffolding, rusty barrels, crates, pallet jacks, toolboxes, and more).
-- **Audio & visual game feel** — background music (`@pixi/sound`) paired with procedural Web Audio SFX (jump, double-jump harmonic, fast-fall whoosh, landing thud, score ticks, milestones, new-record fanfare, and impact), dust particles, double-jump shockwave rings, camera shake, red hit flash, dynamic atmosphere color progression, and playfield-masked rain.
+- **Layered parallax, crisp pixel art & industrial street scenery** — 9-layer parallax night city rendered with crisp nearest-neighbor pixel-art scaling, seamless Bayer-dithered extended night sky & stars, scrolling curb/pavement foreground, and hand-crafted background vignettes (forklifts with cargo, shipping containers, scaffolding, rusty barrels, crates, pallet jacks, toolboxes, and more).
+- **Dynamic storm weather & lightning** — starts as a slow, light drizzle with subtle sidewalk splashes right from the title screen and smoothly intensifies over score and time into a driving rainstorm, paired with cool storm-night palette shifts, forked lightning bolts striking behind the city skyline, realistic double-pulse sky flashes, and delayed procedural thunder.
+- **Audio & visual game feel** — background music (`@pixi/sound`) paired with procedural Web Audio SFX (jump, double-jump harmonic, fast-fall whoosh, landing thud, score ticks, milestones, new-record fanfare, impact, and rolling thunder), dust particles, double-jump shockwave rings, camera shake, and red hit flash.
 - **Persistent high score & celebrations** — `localStorage`-backed best score (with safe fallback), live `NEW BEST!` and milestone banners, and Game Over badge.
-- **Mobile & lifecycle friendly** — responsive aspect-preserving scaling (`1600×566` design canvas), landscape orientation prompt, and automatic pause/mute on portrait rotation or browser tab switch.
+- **Full-bleed responsive viewport & mobile friendly** — edge-to-edge full-screen framing (`1200×566` core playfield with zero letterboxing across 16:9, 16:10, 21:9, 4K, and mobile landscape), built-in fullscreen toggle button, landscape orientation prompt, and automatic pause/mute on portrait rotation or browser tab switch.
 
 ## Tech Stack
 
@@ -47,7 +48,7 @@ Open `http://localhost:3000` in your browser. Once assets finish loading, press 
 - **Jump / Double Jump:** `Space`, `ArrowUp`, `W`, or tap/click anywhere on the game area (hold for a higher jump, release early for a short hop)
 - **Fast-Fall (while airborne):** `ArrowDown`, `S`, or swipe down
 - **Sound Toggle:** click/tap the speaker icon in the top-left corner
-- **Fullscreen:** first click on the page requests fullscreen
+- **Fullscreen Toggle:** click/tap the expand/compress icon in the top-right corner
 - **Debug Hitboxes (dev mode only):** press `H`
 - **Mobile Orientation:** rotate your device to landscape (portrait mode automatically pauses the game and prompts you to rotate)
 
@@ -56,21 +57,21 @@ Open `http://localhost:3000` in your browser. Once assets finish loading, press 
 ```text
 src/
   classes/
-    bg.class.ts               Multi-layer parallax background & atmosphere tint progression
+    bg.class.ts               Multi-layer parallax city, Bayer-dithered sky/street extensions & storm tinting
     bg-props.class.ts         Scrolling industrial background prop vignettes
-    character.class.ts        Base animated character with hitbox & debug outline support
-    counter.class.ts          HUD score & high-score display
-    effects-manager.class.ts  Dust particles, double-jump rings, screen shake, hit flash, masked rain
-    game-over.class.ts        Game Over overlay with New Best badge and restart action
+    character.class.ts        Base animated pixel-art character with hitbox & debug outline support
+    counter.class.ts          Responsive HUD score & high-score display
+    effects-manager.class.ts  Progressive rain & splashes, skyline lightning bolts/flashes, particles, rings, shake, hit flash
+    game-over.class.ts        Centered Game Over overlay with New Best badge and restart action
     homeless.class.ts         Player character configuration
     jump-controller.class.ts  Variable-height jump, double jump, jump buffer, and fast-fall physics
-    layout.class.ts           Core scene orchestration, state machine, intro & death sequences
+    layout.class.ts           Core scene orchestration, responsive HUD/start screen, storm progression, intro & death sequences
     score-manager.class.ts    Score tracking and safe localStorage persistence
-    sfx-manager.class.ts      Procedural Web Audio SFX synthesizer
+    sfx-manager.class.ts      Procedural Web Audio SFX & thunder synthesizer
     zombie.class.ts           Zombie entity supporting multiple sprite variants
-    zombie-spawner.class.ts   Pooled single-wave enemy spawner
+    zombie-spawner.class.ts   Pooled single-wave enemy spawner with viewport-aware spawning
   constants/                  Tunable gameplay, animation, and layout constants
-  functions/                  Reusable helpers (tiling sprites, fit-to-screen, animation/ticker promises)
+  functions/                  Reusable helpers (tiling sprites, full-viewport scaling, animation/ticker promises)
   manifests/                  PixiJS Assets bundle manifests
   types/                      Shared TypeScript types and enums
   main.ts                     App bootstrap: asset loading, scaling, pause/visibility sync, input wiring
@@ -85,4 +86,4 @@ public/
 
 ## Deployment
 
-A GitHub Actions workflow (`.github/workflows/static.yml`) builds the project and deploys the `dist/` output to GitHub Pages on every push to `main`.
+A two-job GitHub Actions workflow (`.github/workflows/static.yml`) builds the project (`build` job with `actions/upload-pages-artifact@v4`) and deploys the `dist/` output to GitHub Pages (`deploy` job with `actions/deploy-pages@v4`) on every push to `main`.

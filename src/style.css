@@ -10,7 +10,12 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #2C393C;
+  background-color: #151d28;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
 }
 
 #app canvas {

@@ -45,6 +45,12 @@ export class Character<T extends string> {
         ? this.config.assetKeyResolver(type)
         : type;
       const texture = Assets.get(assetKey);
+      const firstFrameTex = Object.values(texture.textures ?? {})[0] as
+        | { source?: { scaleMode?: string } }
+        | undefined;
+      if (firstFrameTex?.source) {
+        firstFrameTex.source.scaleMode = "nearest";
+      }
       const sprite = AnimatedSprite.fromFrames(texture.data.animations["frames"]);
 
       sprite.setSize(this.config.defaultSize.width, this.config.defaultSize.height);

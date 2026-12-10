@@ -1,10 +1,19 @@
 import { Container } from "pixi.js";
 
+export type ViewportMetrics = {
+  width: number;
+  height: number;
+  topY: number;
+  bottomY: number;
+  topExtra: number;
+  bottomExtra: number;
+  scale: number;
+};
+
 export type FitToScreenOptions = {
   container: Container;
   designWidth: number;
   designHeight: number;
-  padding?: number;
   minScale?: number;
   maxScale?: number;
 };
@@ -13,19 +22,39 @@ export function fitToScreen({
   container,
   designWidth,
   designHeight,
-  padding = 1,
   minScale = 0.2,
-  maxScale = 3,
-}: FitToScreenOptions) {
-  const rawScale =
-    Math.min(
-      window.innerWidth / designWidth,
-      window.innerHeight / designHeight
-    ) * padding;
+  maxScale = 5,
+}: FitToScreenOptions): ViewportMetrics {
+  const screenWidth = Math.max(window.innerWidth, 1);
+  const screenHeight = Math.max(window.innerHeight, 1);
+
+  const rawScale = Math.min(
+    screenWidth / designWidth,
+    screenHeight / designHeight
+  );
 
   const scale = Math.min(Math.max(rawScale, minScale), maxScale);
+  const width = screenWidth / scale;
+  const height = screenHeight / scale;
 
-  container.pivot.set(designWidth / 2, designHeight / 2);
+  const extraHeight = Math.max(0, height - designHeight);
+  const bottomExtra = Math.min(extraHeight * 0.34, 130);
+  const topExtra = extraHeight - bottomExtra;
+
+  const topY = -topExtra;
+  const bottomY = designHeight + bottomExtra;
+
+  container.pivot.set(0, 0);
   container.scale.set(scale);
-  container.position.set(window.innerWidth / 2, window.innerHeight / 2);
+  container.position.set(0, topExtra * scale);
+
+  return {
+    width,
+    height,
+    topY,
+    bottomY,
+    topExtra,
+    bottomExtra,
+    scale,
+  };
 }

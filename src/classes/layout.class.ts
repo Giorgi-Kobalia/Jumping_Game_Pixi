@@ -2,6 +2,7 @@ import {
   Container,
   FederatedPointerEvent,
   Graphics,
+  Rectangle,
   Ticker,
   Text,
   Assets,
@@ -20,12 +21,11 @@ import {
   EffectsManager,
 } from ".";
 import {
-  BG_CONSTANTS,
   HOMELESS_CONSTANTS,
   GAME_CONSTANTS,
 } from "../constants";
 import { HomelessType, ZombieType, ZombieVariant, GameState } from "../types";
-import { playAnimationAndWait, tickerDelay } from "../functions";
+import { playAnimationAndWait, tickerDelay, ViewportMetrics } from "../functions";
 import { sound } from "@pixi/sound";
 
 export class Layout {
@@ -41,6 +41,19 @@ export class Layout {
   public sfx = new SfxManager();
   public darkBg = new Graphics();
   public soundIcon?: Sprite;
+  public fullscreenBtn?: Container;
+  public onToggleFullscreen?: () => void;
+
+  private viewport: ViewportMetrics = {
+    width: GAME_CONSTANTS.width,
+    height: GAME_CONSTANTS.height,
+    topY: 0,
+    bottomY: GAME_CONSTANTS.height,
+    topExtra: 0,
+    bottomExtra: 0,
+    scale: 1,
+  };
+  private startOverlay?: Container;
 
   get zombie(): Zombie {
     return this.zombieSpawner.leadZombie;
@@ -52,17 +65,20 @@ export class Layout {
   private isPaused = false;
   private debugHitBoxes = false;
   private effectsTickerActive = false;
+  private runElapsedSec = 0;
 
-  public initialZombieSpeed = 8;
+  private readonly initialRainLevel = 0.12;
+
+  public initialZombieSpeed = 7.5;
   public homelessAppearanceSpeed = 2;
   public zombieAppearanceSpeed = 2;
   public zombieSpeed = this.initialZombieSpeed;
   public soundOn = true;
 
-  private readonly homelessRunInX = 350;
-  private readonly zombieIdleX = 1500;
+  private readonly homelessRunInX = 220;
+  private readonly zombieIdleX = 1090;
   private readonly collisionKnockback = 20;
-  private readonly speedRamp = { every: 3, multiplier: 1.1, max: 20 };
+  private readonly speedRamp = { every: 4, multiplier: 1.08, max: 15.5 };
 
   public jumpController = new JumpController(0.5, -12);
 
@@ -78,7 +94,14 @@ export class Layout {
     this.homeless.init();
     this.zombieSpawner.init();
     this.counter.init();
-    this.effects.init(this.worldContainer);
+    this.effects.init(this.worldContainer, this.bg.skyEffectsContainer);
+    this.effects.onLightningStrike = (intensity) => {
+      if (this.state !== GameState.IDLE) {
+        this.sfx.playThunder(intensity);
+      }
+    };
+    this.effects.setRainIntensity(this.initialRainLevel, true);
+    this.effects.setLightningEnabled(true);
     this.counter.updateCounter(0, this.scoreManager.highScore);
 
     this.worldContainer.addChild(
@@ -99,7 +122,99 @@ export class Layout {
     };
 
     this.isInitialized = true;
+    this.initFullscreenButton();
     this.firstStart();
+    this.resize(this.viewport);
+
+    if (!this.effectsTickerActive) {
+      this.ticker.add(this.updateEffects);
+      this.effectsTickerActive = true;
+    }
+    if (!this.isPaused) {
+      this.ticker.start();
+    }
+  }
+
+  resize(viewport: ViewportMetrics) {
+    this.viewport = viewport;
+    this.container.hitArea = new Rectangle(
+      0,
+      viewport.topY,
+      viewport.width,
+      viewport.height
+    );
+
+    if (!this.isInitialized) return;
+
+    this.bg.resize(viewport);
+    this.effects.resize(viewport);
+    this.counter.resize(viewport);
+    this.zombieSpawner.resize(viewport);
+    this.gameOverPopUp.resize(viewport);
+
+    if (this.darkBg.parent) {
+      this.redrawDarkBg();
+    }
+    this.positionStartOverlay();
+    this.soundIcon?.position.set(18, viewport.topY + 16);
+    this.fullscreenBtn?.position.set(viewport.width - 68, viewport.topY + 16);
+  }
+
+  updateFullscreenIcon(isFullscreen: boolean) {
+    if (!this.fullscreenBtn) return;
+    const iconGraphic = this.fullscreenBtn.getChildByLabel("icon") as
+      | Graphics
+      | null;
+    if (!iconGraphic) return;
+    this.drawFullscreenGlyph(iconGraphic, isFullscreen);
+  }
+
+  private initFullscreenButton() {
+    if (this.fullscreenBtn) return;
+
+    const btn = new Container();
+    btn.eventMode = "dynamic";
+    btn.cursor = "pointer";
+
+    const bg = new Graphics();
+    bg.roundRect(0, 0, 50, 50, 10)
+      .fill({ color: 0x090a14, alpha: 0.65 })
+      .stroke({ color: 0x577277, width: 2, alpha: 0.85 });
+
+    const glyph = new Graphics();
+    glyph.label = "icon";
+    this.drawFullscreenGlyph(glyph, Boolean(document.fullscreenElement));
+
+    btn.addChild(bg, glyph);
+    btn.on("pointerdown", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+    });
+    btn.on("pointertap", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      this.onToggleFullscreen?.();
+    });
+
+    this.fullscreenBtn = btn;
+    this.container.addChild(btn);
+  }
+
+  private drawFullscreenGlyph(g: Graphics, isFullscreen: boolean) {
+    g.clear();
+    const stroke = { color: 0xe6f1f1, width: 3, cap: "round" as const };
+
+    if (!isFullscreen) {
+      // Expand corners
+      g.moveTo(13, 21).lineTo(13, 13).lineTo(21, 13).stroke(stroke);
+      g.moveTo(29, 13).lineTo(37, 13).lineTo(37, 21).stroke(stroke);
+      g.moveTo(13, 29).lineTo(13, 37).lineTo(21, 37).stroke(stroke);
+      g.moveTo(29, 37).lineTo(37, 37).lineTo(37, 29).stroke(stroke);
+    } else {
+      // Compress corners
+      g.moveTo(21, 13).lineTo(21, 21).lineTo(13, 21).stroke(stroke);
+      g.moveTo(29, 13).lineTo(29, 21).lineTo(37, 21).stroke(stroke);
+      g.moveTo(21, 37).lineTo(21, 29).lineTo(13, 29).stroke(stroke);
+      g.moveTo(29, 37).lineTo(29, 29).lineTo(37, 29).stroke(stroke);
+    }
   }
 
   toggleDebugHitBoxes() {
@@ -115,23 +230,69 @@ export class Layout {
   }
 
   drawStartBtn() {
+    this.startOverlay = new Container();
+
+    const title = new Text({
+      text: "ZOMBIE SURVIVAL",
+      style: {
+        fontFamily: "Bungeespice Regular",
+        fontSize: 82,
+        fill: "#ffffff",
+        stroke: { color: "#000000", width: 6 },
+      },
+    });
+    title.anchor.set(0.5);
+    title.position.set(0, -105);
+    title.resolution = 2;
+
     this.start = new Text({
       text: `START`,
       style: {
         fontFamily: "Bungeespice Regular",
-        fontSize: 140,
+        fontSize: 120,
         fill: "black",
-        lineHeight: 140,
+        lineHeight: 120,
+        stroke: { color: "#000000", width: 6 },
       },
     });
 
     this.start.eventMode = "dynamic";
     this.start.cursor = "pointer";
+    this.start.anchor.set(0.5);
+    this.start.position.set(0, 26);
+    this.start.resolution = 2;
 
-    this.start.pivot.set(this.start.width / 2, this.start.height / 2);
-    this.start.position.set(this.darkBg.width / 2, this.darkBg.height / 1.4);
+    const hint = new Text({
+      text: "SPACE / TAP: JUMP   •   2×: DOUBLE JUMP   •   ↓ / SWIPE: SLAM",
+      style: {
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontSize: 18,
+        fontWeight: "700",
+        fill: "#d6e6e6",
+        letterSpacing: 1.5,
+      },
+    });
+    hint.anchor.set(0.5);
+    hint.position.set(0, 128);
+    hint.resolution = 2;
 
-    this.container.addChild(this.start);
+    this.startOverlay.addChild(title, this.start, hint);
+    this.positionStartOverlay();
+    this.container.addChild(this.startOverlay);
+
+    if (this.fullscreenBtn) {
+      this.container.setChildIndex(
+        this.fullscreenBtn,
+        this.container.children.length - 1
+      );
+    }
+
+    this.start.on("pointerover", () => {
+      this.start?.scale.set(1.07);
+    });
+    this.start.on("pointerout", () => {
+      this.start?.scale.set(1);
+    });
 
     this.start.on("pointerdown", (e: FederatedPointerEvent) => {
       e.stopPropagation();
@@ -146,13 +307,24 @@ export class Layout {
     });
   }
 
+  private positionStartOverlay() {
+    if (!this.startOverlay) return;
+    this.startOverlay.position.set(
+      this.viewport.width / 2,
+      this.viewport.topY + this.viewport.height * 0.52
+    );
+  }
+
   gameLogic() {
     this.state = GameState.INTRO;
     if (this.start) {
       this.start.removeAllListeners();
-      this.container.removeChild(this.start);
-      this.start.destroy();
       this.start = undefined;
+    }
+    if (this.startOverlay) {
+      this.container.removeChild(this.startOverlay);
+      this.startOverlay.destroy({ children: true });
+      this.startOverlay = undefined;
     }
     this.container.removeChild(this.darkBg);
     this.initSoundIcon();
@@ -181,9 +353,7 @@ export class Layout {
     this.isPaused = false;
     if (!this.isInitialized) return;
 
-    if (this.state !== GameState.IDLE) {
-      this.ticker.start();
-    }
+    this.ticker.start();
     this.homeless.resumeAnimation();
     this.zombieSpawner.resumeAll();
     if (this.soundOn) {
@@ -199,7 +369,7 @@ export class Layout {
     }
 
     this.soundIcon = new Sprite(Assets.get(`sound_${this.soundOn}`));
-    this.soundIcon.position.set(10, 10);
+    this.soundIcon.position.set(18, this.viewport.topY + 16);
     this.soundIcon.eventMode = "dynamic";
     this.soundIcon.cursor = "pointer";
     this.soundIcon.width = 50;
@@ -229,13 +399,19 @@ export class Layout {
     const dt = this.getDeltaTime(ticker);
     const activeWorldSpeed =
       this.state === GameState.PLAYING ? this.zombieSpeed : 0;
+
+    if (this.state === GameState.PLAYING) {
+      this.runElapsedSec += ticker.deltaMS / 1000;
+      this.syncStormIntensity(this.scoreManager.current);
+    }
+
     this.effects.update(dt, ticker.deltaMS, activeWorldSpeed);
     this.bg.updateAtmosphere(dt);
   };
 
   private syncRunAnimationSpeed() {
     const ratio = this.zombieSpeed / this.initialZombieSpeed;
-    const multiplier = 1 + (ratio - 1) * 0.55;
+    const multiplier = Math.min(1.35, 1 + (ratio - 1) * 0.3);
     this.homeless.setAnimationSpeedMultiplier(HomelessType.RUN, multiplier);
     this.zombieSpawner.syncAnimationSpeeds(
       this.zombieSpeed,
@@ -243,19 +419,23 @@ export class Layout {
     );
   }
 
-  private syncAtmosphere(score: number) {
-    const stage = Math.floor(score / 10);
-    this.bg.setAtmosphereStage(stage);
+  private syncStormIntensity(score: number) {
+    // Starts as a slow, light drizzle (0.12) and steadily intensifies over score & time
+    const rainLevel = Math.min(
+      1,
+      this.initialRainLevel + score * 0.045 + this.runElapsedSec * 0.0045
+    );
+    this.effects.setRainIntensity(rainLevel);
 
-    if (score >= 25) {
-      this.effects.setRainIntensity(3);
-    } else if (score >= 15) {
-      this.effects.setRainIntensity(2);
-    } else if (score >= 10) {
-      this.effects.setRainIntensity(1);
-    } else {
-      this.effects.setRainIntensity(0);
+    let atmosphereStage = 0;
+    if (rainLevel >= 0.82) {
+      atmosphereStage = 3;
+    } else if (rainLevel >= 0.58) {
+      atmosphereStage = 2;
+    } else if (rainLevel >= 0.32) {
+      atmosphereStage = 1;
     }
+    this.bg.setAtmosphereStage(atmosphereStage);
   }
 
   private handleZombiePassed = () => {
@@ -285,7 +465,7 @@ export class Layout {
       }
     }
 
-    this.syncAtmosphere(score);
+    this.syncStormIntensity(score);
   };
 
   moveZombie = (ticker: Ticker) => {
@@ -308,14 +488,7 @@ export class Layout {
 
   parallaxAnimation = (ticker: Ticker) => {
     const dt = this.getDeltaTime(ticker);
-    for (let i = 0; i < this.bg.bgElements.length; i++) {
-      this.bg.bgElements[i].tilePosition.x -=
-        this.zombieSpeed * BG_CONSTANTS[i].speed * dt;
-    }
-
-    // Scroll street props at exact wall/ground speed
-    const groundSpeed = BG_CONSTANTS[0].speed;
-    this.bg.props.update(this.zombieSpeed * groundSpeed * dt);
+    this.bg.scroll(this.zombieSpeed, dt);
   };
 
   private triggerJumpFeedback(jumpNumber: number) {
@@ -426,7 +599,10 @@ export class Layout {
     this.homeless.container.x = this.homelessRunInX;
     this.zombieSpeed = this.initialZombieSpeed;
     this.syncRunAnimationSpeed();
+    this.runElapsedSec = 0;
     this.effects.clear();
+    this.effects.setRainIntensity(this.initialRainLevel, true);
+    this.effects.setLightningEnabled(true);
     this.bg.setAtmosphereStage(0, true);
     this.state = GameState.INTRO;
     this.jumpController.reset();
@@ -576,11 +752,21 @@ export class Layout {
     this.gameEnd();
   }
 
-  addDarkBg(value: number = 0) {
+  private redrawDarkBg() {
+    const bleed = GAME_CONSTANTS.bleed;
     this.darkBg.clear();
     this.darkBg
-      .rect(0, 0, GAME_CONSTANTS.width, GAME_CONSTANTS.height)
+      .rect(
+        -bleed,
+        this.viewport.topY - bleed,
+        this.viewport.width + bleed * 2,
+        this.viewport.height + bleed * 2
+      )
       .fill("black");
+  }
+
+  addDarkBg(value: number = 0) {
+    this.redrawDarkBg();
     this.darkBg.alpha = value;
 
     if (!this.darkBg.parent) {
@@ -595,6 +781,18 @@ export class Layout {
       this.scoreManager.isNewRecord
     );
     this.container.addChild(this.gameOverPopUp.container);
+    if (this.soundIcon) {
+      this.container.setChildIndex(
+        this.soundIcon,
+        this.container.children.length - 1
+      );
+    }
+    if (this.fullscreenBtn) {
+      this.container.setChildIndex(
+        this.fullscreenBtn,
+        this.container.children.length - 1
+      );
+    }
   }
 
   makeDark = (ticker: Ticker) => {
@@ -608,6 +806,7 @@ export class Layout {
 
   gameEnd() {
     this.state = GameState.GAME_OVER;
+    this.effects.setLightningEnabled(false);
     this.addDarkBg();
     this.addGameOverPopUp();
     this.ticker.add(this.makeDark);
@@ -630,7 +829,7 @@ export class Layout {
     });
 
     text.anchor.set(0.5);
-    text.position.set(GAME_CONSTANTS.width / 2, y);
+    text.position.set(this.viewport.width / 2, this.viewport.topY + y + 24);
     text.alpha = 0;
     text.scale.set(0.5);
     this.container.addChild(text);

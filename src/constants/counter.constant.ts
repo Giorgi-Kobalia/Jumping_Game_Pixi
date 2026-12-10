@@ -8,7 +8,7 @@ export const COUNTER_CONSTANTS = {
   },
   bg: { width: 300, height: 78 },
   container: {
-    x: 645,
-    y: 0,
+    x: 450,
+    y: 12,
   },
 };

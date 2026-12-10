@@ -1,5 +1,6 @@
-import { Assets, Container, Graphics, Sprite, Spritesheet } from "pixi.js";
+import { Assets, Container, Sprite, Spritesheet } from "pixi.js";
 import { GAME_CONSTANTS } from "../constants";
+import { ViewportMetrics } from "../functions";
 
 type PropPiece = {
   frame: string;
@@ -104,12 +105,12 @@ export class BgPropsManager {
   public container = new Container();
 
   private propsLayer = new Container();
-  private clipMask = new Graphics();
   private sheet?: Spritesheet;
   private activeScenarios: ActiveScenario[] = [];
   private scenarioBag: number[] = [];
   private lastScenarioIdx = -1;
   private currentTint = 0xc8c8c8;
+  private viewportWidth = GAME_CONSTANTS.width;
 
   init() {
     this.sheet = Assets.get<Spritesheet>("warehouseProps");
@@ -120,20 +121,20 @@ export class BgPropsManager {
       }
     }
 
-    this.clipMask
-      .rect(0, 0, GAME_CONSTANTS.width, GAME_CONSTANTS.height)
-      .fill(0xffffff);
-    this.propsLayer.mask = this.clipMask;
     this.container.eventMode = "none";
-    this.container.addChild(this.clipMask, this.propsLayer);
+    this.container.addChild(this.propsLayer);
 
     this.populateInitialScenery();
   }
 
+  resize(viewport: ViewportMetrics) {
+    this.viewportWidth = viewport.width;
+  }
+
   private populateInitialScenery() {
-    // Seed two atmospheric vignettes on screen at start (leaving deadWoman at x=1350 clear)
-    this.spawnScenarioAt(120);
-    this.spawnScenarioAt(740);
+    // Seed two atmospheric vignettes on screen at start (leaving deadWoman at x=940 clear)
+    this.spawnScenarioAt(40);
+    this.spawnScenarioAt(460);
   }
 
   private pickScenarioIndex(): number {
@@ -230,9 +231,9 @@ export class BgPropsManager {
     }
 
     // Spawn the next vignette offscreen right with natural street spacing
-    if (rightmostEdge < GAME_CONSTANTS.width) {
-      const gap = 360 + Math.random() * 440;
-      const startX = Math.max(GAME_CONSTANTS.width + 40, rightmostEdge + gap);
+    if (rightmostEdge < this.viewportWidth) {
+      const gap = 320 + Math.random() * 400;
+      const startX = Math.max(this.viewportWidth + 40, rightmostEdge + gap);
       this.spawnScenarioAt(startX);
     }
   }

@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from "pixi.js";
 import { COUNTER_CONSTANTS } from "../constants";
+import { ViewportMetrics } from "../functions";
 
 export class Counter {
   public container = new Container();
@@ -23,18 +24,27 @@ export class Counter {
     );
 
     const { width, height } = COUNTER_CONSTANTS.bg;
-    this.darkBg.rect(0, 0, width, height).fill("black");
-    this.darkBg.alpha = 0.7;
-
-    this.container.addChild(this.border, this.darkBg, this.jumpCounterText);
+    this.darkBg
+      .roundRect(0, 0, width, height, 10)
+      .fill({ color: 0x090a14, alpha: 0.65 });
 
     this.border
-      .rect(0, 0, width, height)
-      .stroke({ color: 0x000000, width: 5 });
+      .roundRect(0, 0, width, height, 10)
+      .stroke({ color: 0x577277, width: 2.5, alpha: 0.85 });
+
+    this.container.addChild(this.darkBg, this.border, this.jumpCounterText);
 
     this.jumpCounterText.resolution = 2;
 
     this.updateCounter(0, 0);
+  }
+
+  resize(viewport: ViewportMetrics) {
+    const { width } = COUNTER_CONSTANTS.bg;
+    this.container.position.set(
+      (viewport.width - width) / 2,
+      viewport.topY + 12
+    );
   }
 
   updateCounter(score: number, highScore: number) {
