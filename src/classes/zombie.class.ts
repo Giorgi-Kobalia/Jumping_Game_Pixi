@@ -46,6 +46,7 @@ export class Zombie extends Character<ZombieType> {
     this.active = false;
     this.container.visible = false;
     this.sprite?.stop();
+    this.setMirrored(true);
     this.container.position.set(ZOMBIE_CONSTANTS.container.x, this.groundY);
   }
 }

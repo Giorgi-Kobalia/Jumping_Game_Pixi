@@ -88,8 +88,11 @@ function toggleFullscreen() {
   requestFullscreen();
 }
 
-layout.onRequestFullscreen = requestFullscreen;
-layout.onToggleFullscreen = toggleFullscreen;
+const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+
+layout.showFullscreenButton = !isNativeApp;
+layout.onRequestFullscreen = isNativeApp ? undefined : requestFullscreen;
+layout.onToggleFullscreen = isNativeApp ? undefined : toggleFullscreen;
 
 // Block native mobile long-press selection, context menu (Android vibration), and drag gestures
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -104,20 +107,31 @@ async function startGame() {
   });
 
   Assets.addBundle("media", {
-    CustomFontYellow: "./fonts/BungeeSpice-Regular.ttf",
+    RussoOne: {
+      src: "./fonts/RussoOne-Regular.ttf",
+      data: { family: "Russo One" },
+    },
+    ShareTechMono: {
+      src: "./fonts/ShareTechMono-Regular.ttf",
+      data: { family: "Share Tech Mono" },
+    },
     music: "./sounds/sound1.mp3",
   });
 
   try {
     await Assets.loadBundle(["sprites", "media"]);
 
+    const isTouchDevice = navigator.maxTouchPoints > 0;
+    const maxResolution = isTouchDevice ? 1.5 : 2;
+
     await app.init({
       resizeTo: window,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      resolution: Math.min(window.devicePixelRatio || 1, maxResolution),
       autoDensity: true,
       backgroundAlpha: 0,
       antialias: false,
       powerPreference: "high-performance",
+      sharedTicker: true,
     });
 
     sound.add("my-sound", {
@@ -125,7 +139,7 @@ async function startGame() {
       url: Assets.get("music").url,
     });
 
-    layout.init();
+    layout.init(app.ticker);
     layout.container.eventMode = "dynamic";
     app.stage.addChild(layout.container);
     app.canvas.setAttribute("draggable", "false");

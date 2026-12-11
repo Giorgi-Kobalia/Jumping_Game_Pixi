@@ -84,6 +84,9 @@ public/
   sounds/                     Background music track
 ```
 
-## Deployment
+## Deployment & Android APK
 
-A two-job GitHub Actions workflow (`.github/workflows/static.yml`) builds the project (`build` job with `actions/upload-pages-artifact@v4`) and deploys the `dist/` output to GitHub Pages (`deploy` job with `actions/deploy-pages@v4`) on every push to `main`.
+- **GitHub Pages:** `.github/workflows/static.yml` builds the project (`build` job with `actions/upload-pages-artifact@v4`) and deploys `dist/` to GitHub Pages (`deploy` job with `actions/deploy-pages@v4`) on every push to `main`.
+- **Android APK (Cloud Build via GitHub Actions):** no Android Studio or local `android/` folder required — `.github/workflows/build-apk.yml` generates the Capacitor Android project on the fly in GitHub Actions, locks it to landscape (`sensorLandscape`), enables true immersive fullscreen, unlocks WebView audio playback, disables native long-press haptics/selection, and publishes a versioned APK under **Releases** (`Zombie-Survival-v1.0.x.apk`) and **Actions → Artifacts**.
+  - **How to build:** GitHub → **Actions** → **Build Android APK** → **Run workflow** (leave `version_name` empty for automatic `1.0.<run>` versioning).
+  - **Optional persistent updates:** add an `ANDROID_KEYSTORE_BASE64` repository secret (same as `my-income-accounting`) so new APK releases install directly over previous versions without losing your saved high score.

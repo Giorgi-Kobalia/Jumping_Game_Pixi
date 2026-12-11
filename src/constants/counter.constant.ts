@@ -1,14 +1,19 @@
 export const COUNTER_CONSTANTS = {
-  text_style: {
-    fontFamily: "Bungeespice Regular",
-    fontSize: 28,
-    fill: "black",
-    lineHeight: 32,
-    align: "center" as const,
+  score_style: {
+    fontFamily: "Share Tech Mono",
+    fontSize: 22,
+    fill: "#e8efef",
+    letterSpacing: 1.5,
   },
-  bg: { width: 300, height: 78 },
+  best_style: {
+    fontFamily: "Share Tech Mono",
+    fontSize: 22,
+    fill: "#e6b85c",
+    letterSpacing: 1.5,
+  },
+  bg: { width: 292, height: 46 },
   container: {
-    x: 450,
+    x: 454,
     y: 12,
   },
 };

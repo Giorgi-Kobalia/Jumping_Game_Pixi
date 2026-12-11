@@ -3,17 +3,22 @@ import { GAME_CONSTANTS } from "../constants";
 import { ViewportMetrics } from "../functions";
 
 type Particle = {
-  graphic: Graphics;
+  sprite: Sprite;
+  active: boolean;
   vx: number;
   vy: number;
   gravity: number;
   life: number;
   maxLife: number;
   growSpeed: number;
+  baseAlpha: number;
+  baseSizeX: number;
+  baseSizeY: number;
 };
 
 type ShockwaveRing = {
   graphic: Graphics;
+  active: boolean;
   life: number;
   maxLife: number;
   maxRadiusX: number;
@@ -39,8 +44,10 @@ type RainSplash = {
   maxWidth: number;
 };
 
-const MAX_RAIN_DROPS = 110;
-const MAX_RAIN_SPLASHES = 18;
+const MAX_RAIN_DROPS = 96;
+const MAX_RAIN_SPLASHES = 16;
+const MAX_PARTICLES = 48;
+const MAX_RINGS = 2;
 const RAIN_COLOR = 0xd0e4f2;
 
 export class EffectsManager {
@@ -76,6 +83,7 @@ export class EffectsManager {
   private viewportHeight = GAME_CONSTANTS.height;
 
   private shakeTarget: Container | null = null;
+  private shakeActive = false;
   private shakeTimeRemaining = 0;
   private shakeDuration = 0;
   private shakeIntensity = 0;
@@ -93,6 +101,7 @@ export class EffectsManager {
     this.ambientLightningGraphic.eventMode = "none";
     this.hitFlashGraphic.eventMode = "none";
 
+    this.initParticlePools();
     this.initRainPools();
     this.rebuildOverlayBounds();
 
@@ -117,6 +126,49 @@ export class EffectsManager {
       this.ambientLightningGraphic,
       this.hitFlashGraphic
     );
+  }
+
+  private initParticlePools() {
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const sprite = new Sprite(Texture.WHITE);
+      sprite.anchor.set(0.5);
+      sprite.visible = false;
+      this.container.addChild(sprite);
+      this.particles.push({
+        sprite,
+        active: false,
+        vx: 0,
+        vy: 0,
+        gravity: 0,
+        life: 0,
+        maxLife: 200,
+        growSpeed: 0,
+        baseAlpha: 1,
+        baseSizeX: 4,
+        baseSizeY: 4,
+      });
+    }
+
+    for (let i = 0; i < MAX_RINGS; i++) {
+      const graphic = new Graphics();
+      graphic.visible = false;
+      this.container.addChild(graphic);
+      this.rings.push({
+        graphic,
+        active: false,
+        life: 0,
+        maxLife: 240,
+        maxRadiusX: 48,
+        maxRadiusY: 16,
+      });
+    }
+  }
+
+  private acquireParticle(): Particle | null {
+    for (let i = 0; i < this.particles.length; i++) {
+      if (!this.particles[i].active) return this.particles[i];
+    }
+    return null;
   }
 
   private initRainPools() {
@@ -188,78 +240,100 @@ export class EffectsManager {
 
   spawnDust(x: number, y: number, count = 7, heavy = false) {
     for (let i = 0; i < count; i++) {
-      const radius = heavy ? 4 + Math.random() * 6 : 2.5 + Math.random() * 4;
-      const g = new Graphics();
-      const color = Math.random() > 0.4 ? 0xd2cbb8 : 0x9b9586;
-      g.circle(0, 0, radius).fill({ color, alpha: 0.85 });
-      g.position.set(
+      const p = this.acquireParticle();
+      if (!p) break;
+
+      const size = heavy ? 6 + Math.random() * 8 : 4 + Math.random() * 5;
+      p.active = true;
+      p.vx = (Math.random() - 0.65) * (heavy ? 6.5 : 4.2);
+      p.vy = -(1.2 + Math.random() * (heavy ? 4.2 : 2.6));
+      p.gravity = 0.14;
+      p.life = 0;
+      p.maxLife = heavy ? 320 + Math.random() * 180 : 220 + Math.random() * 140;
+      p.growSpeed = 0.025;
+      p.baseAlpha = 0.85;
+      p.baseSizeX = size;
+      p.baseSizeY = size;
+
+      p.sprite.tint = Math.random() > 0.4 ? 0xd2cbb8 : 0x9b9586;
+      p.sprite.position.set(
         x + (Math.random() - 0.5) * (heavy ? 36 : 22),
         y + (Math.random() - 0.5) * 6
       );
-
-      this.container.addChild(g);
-      this.particles.push({
-        graphic: g,
-        vx: (Math.random() - 0.65) * (heavy ? 6.5 : 4.2),
-        vy: -(1.2 + Math.random() * (heavy ? 4.2 : 2.6)),
-        gravity: 0.14,
-        life: 0,
-        maxLife: heavy ? 320 + Math.random() * 180 : 220 + Math.random() * 140,
-        growSpeed: 0.025,
-      });
+      p.sprite.width = size;
+      p.sprite.height = size;
+      p.sprite.alpha = p.baseAlpha;
+      p.sprite.visible = true;
     }
   }
 
   spawnDoubleJumpRing(x: number, y: number) {
-    const ring = new Graphics();
-    ring.position.set(x, y);
-    this.container.addChild(ring);
+    for (let i = 0; i < this.rings.length; i++) {
+      const r = this.rings[i];
+      if (!r.active) {
+        r.active = true;
+        r.life = 0;
+        r.maxLife = 240;
+        r.maxRadiusX = 48;
+        r.maxRadiusY = 16;
+        r.graphic.position.set(x, y);
+        r.graphic.visible = true;
+        break;
+      }
+    }
 
-    this.rings.push({
-      graphic: ring,
-      life: 0,
-      maxLife: 240,
-      maxRadiusX: 48,
-      maxRadiusY: 16,
-    });
-
-    // Bright air sparks under feet
+    // Bright air sparks under feet (pooled sprites)
     for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-      const g = new Graphics();
-      const color = i % 2 === 0 ? 0xffe066 : 0x8be9fd;
-      g.circle(0, 0, 2.5 + Math.random() * 2).fill({ color, alpha: 0.95 });
-      g.position.set(x, y);
-      this.container.addChild(g);
+      const p = this.acquireParticle();
+      if (!p) break;
 
-      this.particles.push({
-        graphic: g,
-        vx: Math.cos(angle) * (2.6 + Math.random() * 2),
-        vy: Math.sin(angle) * 1.1 + 0.8,
-        gravity: 0.08,
-        life: 0,
-        maxLife: 210 + Math.random() * 90,
-        growSpeed: -0.02,
-      });
+      const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+      const size = 4 + Math.random() * 3;
+      p.active = true;
+      p.vx = Math.cos(angle) * (2.6 + Math.random() * 2);
+      p.vy = Math.sin(angle) * 1.1 + 0.8;
+      p.gravity = 0.08;
+      p.life = 0;
+      p.maxLife = 210 + Math.random() * 90;
+      p.growSpeed = -0.015;
+      p.baseAlpha = 0.95;
+      p.baseSizeX = size;
+      p.baseSizeY = size;
+
+      p.sprite.tint = i % 2 === 0 ? 0xf2b14b : 0x8be9fd;
+      p.sprite.position.set(x, y);
+      p.sprite.width = size;
+      p.sprite.height = size;
+      p.sprite.alpha = p.baseAlpha;
+      p.sprite.visible = true;
     }
   }
 
   spawnFastFallTrail(x: number, y: number) {
     for (let i = 0; i < 5; i++) {
-      const g = new Graphics();
-      g.rect(-1.5, -8, 3, 16).fill({ color: 0xe6f7ff, alpha: 0.75 });
-      g.position.set(x + (Math.random() - 0.5) * 30, y - Math.random() * 24);
-      this.container.addChild(g);
+      const p = this.acquireParticle();
+      if (!p) break;
 
-      this.particles.push({
-        graphic: g,
-        vx: -1.5,
-        vy: -(1.5 + Math.random() * 2.5),
-        gravity: 0,
-        life: 0,
-        maxLife: 160 + Math.random() * 70,
-        growSpeed: 0,
-      });
+      p.active = true;
+      p.vx = -1.5;
+      p.vy = -(1.5 + Math.random() * 2.5);
+      p.gravity = 0;
+      p.life = 0;
+      p.maxLife = 160 + Math.random() * 70;
+      p.growSpeed = 0;
+      p.baseAlpha = 0.75;
+      p.baseSizeX = 3;
+      p.baseSizeY = 16;
+
+      p.sprite.tint = 0xe6f7ff;
+      p.sprite.position.set(
+        x + (Math.random() - 0.5) * 30,
+        y - Math.random() * 24
+      );
+      p.sprite.width = 3;
+      p.sprite.height = 16;
+      p.sprite.alpha = p.baseAlpha;
+      p.sprite.visible = true;
     }
   }
 
@@ -267,6 +341,7 @@ export class EffectsManager {
     if (this.shakeTimeRemaining > 0 && this.shakeIntensity > intensity) {
       return;
     }
+    this.shakeActive = true;
     this.shakeIntensity = intensity;
     this.shakeDuration = durationMs;
     this.shakeTimeRemaining = durationMs;
@@ -374,7 +449,7 @@ export class EffectsManager {
     this.ambientLightningGraphic.visible = true;
     this.lightningBoltGraphic.visible = true;
 
-    if (intensity >= 0.65) {
+    if (intensity >= 0.65 && this.rainLevel >= 0.4) {
       this.triggerShake(1.6 + intensity * 2.2, 160);
     }
 
@@ -460,39 +535,41 @@ export class EffectsManager {
   }
 
   private updateParticles(dt: number, deltaMS: number, worldSpeed: number) {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
+    for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
-      p.life += deltaMS;
+      if (!p.active) continue;
 
+      p.life += deltaMS;
       if (p.life >= p.maxLife) {
-        this.container.removeChild(p.graphic);
-        p.graphic.destroy();
-        this.particles.splice(i, 1);
+        p.active = false;
+        p.sprite.visible = false;
         continue;
       }
 
       const progress = p.life / p.maxLife;
       p.vy += p.gravity * dt;
-      p.graphic.x += (p.vx - worldSpeed * 0.25) * dt;
-      p.graphic.y += p.vy * dt;
-      p.graphic.alpha = 1 - progress;
+      p.sprite.x += (p.vx - worldSpeed * 0.25) * dt;
+      p.sprite.y += p.vy * dt;
+      p.sprite.alpha = (1 - progress) * p.baseAlpha;
 
       if (p.growSpeed !== 0) {
-        const nextScale = Math.max(0.1, p.graphic.scale.x + p.growSpeed * dt);
-        p.graphic.scale.set(nextScale);
+        const mult = Math.max(0.15, 1 + p.growSpeed * (p.life / 16.67));
+        p.sprite.width = p.baseSizeX * mult;
+        p.sprite.height = p.baseSizeY * mult;
       }
     }
   }
 
   private updateRings(deltaMS: number) {
-    for (let i = this.rings.length - 1; i >= 0; i--) {
+    for (let i = 0; i < this.rings.length; i++) {
       const r = this.rings[i];
-      r.life += deltaMS;
+      if (!r.active) continue;
 
+      r.life += deltaMS;
       if (r.life >= r.maxLife) {
-        this.container.removeChild(r.graphic);
-        r.graphic.destroy();
-        this.rings.splice(i, 1);
+        r.active = false;
+        r.graphic.visible = false;
+        r.graphic.clear();
         continue;
       }
 
@@ -504,12 +581,12 @@ export class EffectsManager {
       r.graphic.clear();
       r.graphic
         .ellipse(0, 0, rx, ry)
-        .stroke({ color: 0xffe066, width: 3 * (1 - progress * 0.6), alpha: 1 - progress });
+        .stroke({ color: 0xf2b14b, width: 3 * (1 - progress * 0.6), alpha: 1 - progress });
     }
   }
 
   private updateShake(deltaMS: number) {
-    if (!this.shakeTarget) return;
+    if (!this.shakeTarget || !this.shakeActive) return;
 
     if (this.shakeTimeRemaining > 0) {
       this.shakeTimeRemaining = Math.max(0, this.shakeTimeRemaining - deltaMS);
@@ -519,7 +596,8 @@ export class EffectsManager {
         (Math.random() - 0.5) * 2 * mag,
         (Math.random() - 0.5) * 2 * mag
       );
-    } else if (this.shakeTarget.x !== 0 || this.shakeTarget.y !== 0) {
+    } else {
+      this.shakeActive = false;
       this.shakeTarget.position.set(0, 0);
     }
   }
@@ -652,18 +730,18 @@ export class EffectsManager {
   }
 
   clear() {
-    for (const p of this.particles) {
-      this.container.removeChild(p.graphic);
-      p.graphic.destroy();
+    for (let i = 0; i < this.particles.length; i++) {
+      this.particles[i].active = false;
+      this.particles[i].sprite.visible = false;
     }
-    this.particles = [];
 
-    for (const r of this.rings) {
-      this.container.removeChild(r.graphic);
-      r.graphic.destroy();
+    for (let i = 0; i < this.rings.length; i++) {
+      this.rings[i].active = false;
+      this.rings[i].graphic.visible = false;
+      this.rings[i].graphic.clear();
     }
-    this.rings = [];
 
+    this.shakeActive = false;
     this.shakeTimeRemaining = 0;
     if (this.shakeTarget) {
       this.shakeTarget.position.set(0, 0);

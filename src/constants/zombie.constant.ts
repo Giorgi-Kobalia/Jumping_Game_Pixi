@@ -25,21 +25,21 @@ export const ZOMBIE_VARIANT_CONFIGS: Record<ZombieVariant, ZombieVariantConfig> 
       size: { width: 196, height: 196 },
       yOffset: 0,
       hitBox: { width: 30, height: 100, offsetX: -50 },
-      defaultSpeedMultiplier: 0.78,
+      defaultSpeedMultiplier: 0.82,
       moveAnimation: ZombieType.WALK,
     },
     [ZombieVariant.WOMAN]: {
       size: { width: 196, height: 196 },
       yOffset: 0,
       hitBox: { width: 28, height: 100, offsetX: -50 },
-      defaultSpeedMultiplier: 0.88,
+      defaultSpeedMultiplier: 0.98,
       moveAnimation: ZombieType.RUN,
     },
     [ZombieVariant.MAN]: {
       size: { width: 204, height: 204 },
       yOffset: -4,
       hitBox: { width: 34, height: 106, offsetX: -48 },
-      defaultSpeedMultiplier: 1.02,
+      defaultSpeedMultiplier: 1.12,
       moveAnimation: ZombieType.RUN,
     },
   };
@@ -56,7 +56,7 @@ export const ZOMBIE_ANIMATION = {
     gotoAndPlay: 0,
   },
   [ZombieType.RUN]: {
-    animationSpeed: 0.135,
+    animationSpeed: 0.16,
     loop: true,
     gotoAndPlay: 0,
   },

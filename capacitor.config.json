@@ -1,0 +1,12 @@
+{
+  "appId": "com.zombiesurvival.game",
+  "appName": "Zombie Survival",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#151d28",
+    "allowMixedContent": false
+  }
+}

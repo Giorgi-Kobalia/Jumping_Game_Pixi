@@ -15,7 +15,7 @@ export class JumpController {
   private readonly jumpBufferMs = 110;
   private readonly jumpCutMultiplier = 0.48;
   private readonly fastFallGravityMultiplier = 2.6;
-  private readonly fastFallMinVelocity = 11;
+  private readonly fastFallMinVelocity = 13;
 
   constructor(
     private readonly gravity: number,

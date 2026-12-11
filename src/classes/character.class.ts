@@ -26,6 +26,7 @@ export type CharacterConfig<T extends string> = {
 
 export class Character<T extends string> {
   public container = new Container();
+  public visualContainer = new Container();
   public hitBoxContainer = new Container();
   public sprite?: AnimatedSprite;
   private sprites: Partial<Record<T, AnimatedSprite>> = {};
@@ -40,6 +41,11 @@ export class Character<T extends string> {
   }
 
   draw() {
+    const feetOffset = this.config.defaultSize.height / 2;
+    this.visualContainer.pivot.set(0, feetOffset);
+    this.visualContainer.position.set(0, feetOffset);
+    this.container.addChild(this.visualContainer);
+
     for (const type of Object.keys(this.config.animations) as T[]) {
       const assetKey = this.config.assetKeyResolver
         ? this.config.assetKeyResolver(type)
@@ -64,7 +70,7 @@ export class Character<T extends string> {
       }
 
       sprite.visible = false;
-      this.container.addChild(sprite);
+      this.visualContainer.addChild(sprite);
       this.sprites[type] = sprite;
     }
 
@@ -110,6 +116,8 @@ export class Character<T extends string> {
     const next = this.sprites[type];
     if (!next) return;
 
+    next.loop = this.config.animations[type].loop;
+
     if (this.sprite === next) {
       this.sprite.gotoAndPlay(this.config.animations[type].gotoAndPlay);
       return;
@@ -127,8 +135,8 @@ export class Character<T extends string> {
 
   pauseAnimation() {
     if (!this.sprite) return;
-    this.wasPlayingBeforePause = this.sprite.playing;
     if (this.sprite.playing) {
+      this.wasPlayingBeforePause = true;
       this.sprite.stop();
     }
   }
@@ -146,11 +154,28 @@ export class Character<T extends string> {
     this.sprite.setSize(size.width, size.height);
   }
 
+  setMirrored(mirrored: boolean) {
+    for (const sprite of Object.values(this.sprites) as (
+      | AnimatedSprite
+      | undefined
+    )[]) {
+      if (!sprite) continue;
+      sprite.scale.x = mirrored
+        ? -Math.abs(sprite.scale.x)
+        : Math.abs(sprite.scale.x);
+    }
+  }
+
   setAnimationSpeedMultiplier(type: T, multiplier: number) {
     const targetSprite = this.sprites[type];
     if (!targetSprite) return;
     targetSprite.animationSpeed =
       this.config.animations[type].animationSpeed * multiplier;
+  }
+
+  setVisualTransform(scaleX: number, scaleY: number, rotation = 0) {
+    this.visualContainer.scale.set(scaleX, scaleY);
+    this.visualContainer.rotation = rotation;
   }
 
   setPosition(position: PositionType) {

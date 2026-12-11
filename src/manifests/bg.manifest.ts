@@ -12,7 +12,9 @@ export const bg_manifest = {
   dead_women: "./images/bg/edditional/deadWoman.png",
   zombieSpeech: "./images/bg/edditional/zombie_Speach.png",
   homelessSpeech: "./images/bg/edditional/homeless_Speach.png",
+  homelessWhat: "./images/bg/edditional/homeless_What.png",
   sound_true: "./images/bg/edditional/sound_on.png",
   sound_false: "./images/bg/edditional/sound_off.png",
   warehouseProps: "./images/bg/props/warehouse_props.json",
+  menuBg: "./images/bg/menu_bg.jpg",
 };

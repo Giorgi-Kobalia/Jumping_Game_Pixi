@@ -8,7 +8,8 @@ export const createTillingSprite = function (
   height: number
 ) {
   const texture = Assets.get(`${img}`);
-  texture.source.scaleMode = "nearest";
+  // Linear filtering prevents pixel-staircase judder/shimmer during fractional horizontal parallax scrolling
+  texture.source.scaleMode = "linear";
   const sprite = new TilingSprite({
     texture,
     width,

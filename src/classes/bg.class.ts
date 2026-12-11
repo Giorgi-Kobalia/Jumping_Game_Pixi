@@ -59,7 +59,7 @@ function createSkyGradientTexture(): Texture {
   ctx.fillRect(0, 84, canvas.width, 12);
 
   const texture = Texture.from(canvas);
-  texture.source.scaleMode = "nearest";
+  texture.source.scaleMode = "linear";
   return texture;
 }
 
@@ -93,7 +93,7 @@ function createUpperStarsTexture(): Texture {
   }
 
   const texture = Texture.from(canvas);
-  texture.source.scaleMode = "nearest";
+  texture.source.scaleMode = "linear";
   return texture;
 }
 
@@ -152,7 +152,7 @@ function createRoadExtensionTexture(): Texture {
   ctx.fillRect(46, 32, 12, 1);
 
   const texture = Texture.from(canvas);
-  texture.source.scaleMode = "nearest";
+  texture.source.scaleMode = "linear";
   return texture;
 }
 
@@ -162,12 +162,15 @@ export class Bg {
   public bodyContainer = new Container();
   public zombieSpeechContainer = new Container();
   public homelessSpeechContainer = new Container();
+  public whatSpeechContainer = new Container();
   public props = new BgPropsManager();
   public bgElements: TilingSprite[] = [];
 
   private skyExtension?: TilingSprite;
   private upperStars?: TilingSprite;
   private roadExtension?: TilingSprite;
+  private layerTopOffsets: number[] = [];
+  private layerTileWidths: number[] = [];
 
   private currentTint = { r: 255, g: 255, b: 255 };
   private targetTint = { r: 255, g: 255, b: 255 };
@@ -196,6 +199,21 @@ export class Bg {
         0,
         GAME_CONSTANTS.width,
         GAME_CONSTANTS.height
+      );
+
+      // Crop each TilingSprite vertically to its non-transparent band to cut mobile GPU overdraw
+      const top = Math.floor(element.minY * PIXEL_ART_SCALE);
+      const bottom = Math.min(
+        GAME_CONSTANTS.height,
+        Math.ceil(element.maxY * PIXEL_ART_SCALE)
+      );
+      spriteContainer.y = top;
+      spriteContainer.height = Math.max(1, bottom - top);
+      spriteContainer.tilePosition.y = -top;
+
+      this.layerTopOffsets.push(top);
+      this.layerTileWidths.push(
+        spriteContainer.texture.width * spriteContainer.tileScale.x
       );
 
       this.container.addChild(spriteContainer);
@@ -254,18 +272,19 @@ export class Bg {
     // Core 9 parallax layers expand horizontally across full viewport + shake bleed
     for (let i = 0; i < this.bgElements.length; i++) {
       const layer = this.bgElements[i];
+      const baseTop = this.layerTopOffsets[i] ?? 0;
       layer.x = startX;
       layer.width = fullWidth;
 
       // Gently lift moon & clouds into expanded night sky on taller viewports
       if (i === 2) {
-        layer.y = -Math.min(viewport.topExtra * 0.45, 70);
+        layer.y = baseTop - Math.min(viewport.topExtra * 0.45, 70);
       } else if (i === 3) {
-        layer.y = -Math.min(viewport.topExtra * 0.25, 40);
+        layer.y = baseTop - Math.min(viewport.topExtra * 0.25, 40);
       } else if (i === 4) {
-        layer.y = -Math.min(viewport.topExtra * 0.15, 24);
+        layer.y = baseTop - Math.min(viewport.topExtra * 0.15, 24);
       } else {
-        layer.y = 0;
+        layer.y = baseTop;
       }
     }
 
@@ -282,22 +301,48 @@ export class Bg {
   }
 
   scroll(zombieSpeed: number, dt: number) {
+    // Wrap tilePosition.x modulo tileWidth every frame so mobile mediump WebGL UVs never lose precision
     for (let i = 0; i < this.bgElements.length; i++) {
-      this.bgElements[i].tilePosition.x -=
-        zombieSpeed * BG_CONSTANTS[i].speed * dt;
+      const layer = this.bgElements[i];
+      const tileW = this.layerTileWidths[i];
+      let nextX = layer.tilePosition.x - zombieSpeed * BG_CONSTANTS[i].speed * dt;
+      if (tileW > 0 && nextX <= -tileW) {
+        nextX %= tileW;
+      }
+      layer.tilePosition.x = nextX;
     }
 
-    if (this.upperStars) {
-      this.upperStars.tilePosition.x -=
-        zombieSpeed * BG_CONSTANTS[1].speed * dt;
+    if (this.upperStars && this.upperStars.visible) {
+      const tileW = this.upperStars.texture.width * this.upperStars.tileScale.x;
+      let nextX =
+        this.upperStars.tilePosition.x - zombieSpeed * BG_CONSTANTS[1].speed * dt;
+      if (tileW > 0 && nextX <= -tileW) {
+        nextX %= tileW;
+      }
+      this.upperStars.tilePosition.x = nextX;
     }
 
     const groundSpeed = BG_CONSTANTS[0].speed;
-    if (this.roadExtension) {
-      this.roadExtension.tilePosition.x -= zombieSpeed * groundSpeed * dt;
+    const groundDelta = zombieSpeed * groundSpeed * dt;
+    if (this.roadExtension && this.roadExtension.visible) {
+      const tileW =
+        this.roadExtension.texture.width * this.roadExtension.tileScale.x;
+      let nextX = this.roadExtension.tilePosition.x - groundDelta;
+      if (tileW > 0 && nextX <= -tileW) {
+        nextX %= tileW;
+      }
+      this.roadExtension.tilePosition.x = nextX;
     }
 
-    this.props.update(zombieSpeed * groundSpeed * dt);
+    // Keep the woman's body on the sidewalk and scroll it naturally off-screen once the chase starts
+    if (this.bodyContainer.visible) {
+      this.bodyContainer.x -= groundDelta;
+      if (this.bodyContainer.x < -180) {
+        this.bodyContainer.visible = false;
+      }
+    }
+
+    this.props.update(groundDelta);
   }
 
   drawAdditionalElements() {
@@ -327,6 +372,14 @@ export class Bg {
     this.homelessSpeechContainer.position.set(homelessSpeech.x, homelessSpeech.y);
     this.homelessSpeechContainer.alpha = 0;
     this.container.addChild(this.homelessSpeechContainer);
+
+    const homelessWhatSprite = new Sprite(Assets.get("homelessWhat"));
+    homelessWhatSprite.width = homelessSpeech.width;
+    homelessWhatSprite.height = homelessSpeech.height;
+    this.whatSpeechContainer.addChild(homelessWhatSprite);
+    this.whatSpeechContainer.position.set(homelessSpeech.x, homelessSpeech.y);
+    this.whatSpeechContainer.alpha = 0;
+    this.container.addChild(this.whatSpeechContainer);
   }
 
   setAtmosphereStage(stage: number, instant = false) {
@@ -373,7 +426,12 @@ export class Bg {
     }
 
     for (let i = 0; i < this.bgElements.length; i++) {
-      this.bgElements[i].tint = tint;
+      const dim = BG_CONSTANTS[i].dim ?? 1;
+      const layerTint =
+        (Math.round(this.currentTint.r * dim) << 16) |
+        (Math.round(this.currentTint.g * dim) << 8) |
+        Math.round(this.currentTint.b * dim);
+      this.bgElements[i].tint = layerTint;
     }
 
     this.props.setTint(

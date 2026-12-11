@@ -5,7 +5,7 @@ import {
   ZOMBIE_CONSTANTS,
   ZOMBIE_VARIANT_CONFIGS,
 } from "../constants";
-import { ZombieVariant } from "../types";
+import { ZombieType, ZombieVariant } from "../types";
 import { ViewportMetrics } from "../functions";
 
 type WaveType = "single_wild" | "single_woman" | "single_man" | "pair";
@@ -90,6 +90,7 @@ export class ZombieSpawner {
     this.spawnCooldownMs = 0;
 
     this._leadZombie.container.visible = true;
+    this._leadZombie.setMirrored(true);
     this._leadZombie.container.position.set(idleX, this._leadZombie.groundY);
     this._leadZombie.speedMultiplier = this._leadZombie.defaultSpeedMultiplier;
   }
@@ -156,13 +157,21 @@ export class ZombieSpawner {
     }
   }
 
-  freezeAllExcept(activeActor?: Zombie) {
+  setAllIdleExcept(activeActor?: Zombie, targetX?: number) {
     for (const zombie of this.pool) {
       if (zombie === activeActor) continue;
       if (zombie.active) {
-        zombie.sprite?.stop();
+        if (targetX !== undefined) {
+          // Turn toward the hero: zombies already to the left of hero face right (unmirrored)
+          zombie.setMirrored(zombie.container.x >= targetX);
+        }
+        zombie.setAnimation(ZombieType.IDLE);
       }
     }
+  }
+
+  getActiveOthers(activeActor: Zombie): Zombie[] {
+    return this.pool.filter((z) => z.active && z !== activeActor);
   }
 
   pauseAll() {
@@ -204,6 +213,7 @@ export class ZombieSpawner {
 
     zombie.active = true;
     zombie.speedMultiplier = speedMultiplier;
+    zombie.setMirrored(true);
     zombie.container.position.set(x, zombie.groundY);
     zombie.container.visible = true;
     zombie.setDebugHitBox(this.debugHitBoxes);
@@ -214,15 +224,11 @@ export class ZombieSpawner {
 
   private applyMoveAnimSpeed(
     zombie: Zombie,
-    baseSpeed: number,
-    initialSpeed: number
+    _baseSpeed: number,
+    _initialSpeed: number
   ) {
-    const effectiveRatio = (baseSpeed * zombie.speedMultiplier) / initialSpeed;
-    const animMultiplier = Math.min(
-      1.35,
-      Math.max(0.75, 1 + (effectiveRatio - 1) * 0.25)
-    );
-    zombie.setAnimationSpeedMultiplier(zombie.moveAnimation, animMultiplier);
+    // Keep standard constant 1.0x animation speed so low-frame cycles never look frantic
+    zombie.setAnimationSpeedMultiplier(zombie.moveAnimation, 1);
   }
 
   private pickNextWave(): WaveType {
@@ -287,7 +293,7 @@ export class ZombieSpawner {
         // Randomly spawn either a walking WILD pair or a running WOMAN pair
         const useWalkers = Math.random() < 0.5;
         const variant = useWalkers ? ZombieVariant.WILD : ZombieVariant.WOMAN;
-        const speedMult = useWalkers ? 0.78 : 0.85;
+        const speedMult = useWalkers ? 0.82 : 0.94;
 
         this.activateZombie(
           variant,

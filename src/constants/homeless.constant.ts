@@ -23,7 +23,7 @@ export const HOMELESS_ANIMATION = {
     gotoAndPlay: 0,
   },
   [HomelessType.DRINK]: {
-    animationSpeed: 0.1,
+    animationSpeed: 0.14,
     loop: false,
     gotoAndPlay: 0,
   },
