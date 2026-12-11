@@ -1,0 +1,169 @@
+﻿{
+    "frames":  {
+                   "urban_3_idle000.png":  {
+                                               "frame":  {
+                                                             "x":  0,
+                                                             "y":  0,
+                                                             "w":  128,
+                                                             "h":  128
+                                                         },
+                                               "rotated":  false,
+                                               "trimmed":  false,
+                                               "spriteSourceSize":  {
+                                                                        "x":  0,
+                                                                        "y":  0,
+                                                                        "w":  128,
+                                                                        "h":  128
+                                                                    },
+                                               "sourceSize":  {
+                                                                  "w":  128,
+                                                                  "h":  128
+                                                              },
+                                               "anchor":  {
+                                                              "x":  0.5,
+                                                              "y":  0.5
+                                                          }
+                                           },
+                   "urban_3_idle001.png":  {
+                                               "frame":  {
+                                                             "x":  128,
+                                                             "y":  0,
+                                                             "w":  128,
+                                                             "h":  128
+                                                         },
+                                               "rotated":  false,
+                                               "trimmed":  false,
+                                               "spriteSourceSize":  {
+                                                                        "x":  0,
+                                                                        "y":  0,
+                                                                        "w":  128,
+                                                                        "h":  128
+                                                                    },
+                                               "sourceSize":  {
+                                                                  "w":  128,
+                                                                  "h":  128
+                                                              },
+                                               "anchor":  {
+                                                              "x":  0.5,
+                                                              "y":  0.5
+                                                          }
+                                           },
+                   "urban_3_idle002.png":  {
+                                               "frame":  {
+                                                             "x":  256,
+                                                             "y":  0,
+                                                             "w":  128,
+                                                             "h":  128
+                                                         },
+                                               "rotated":  false,
+                                               "trimmed":  false,
+                                               "spriteSourceSize":  {
+                                                                        "x":  0,
+                                                                        "y":  0,
+                                                                        "w":  128,
+                                                                        "h":  128
+                                                                    },
+                                               "sourceSize":  {
+                                                                  "w":  128,
+                                                                  "h":  128
+                                                              },
+                                               "anchor":  {
+                                                              "x":  0.5,
+                                                              "y":  0.5
+                                                          }
+                                           },
+                   "urban_3_idle003.png":  {
+                                               "frame":  {
+                                                             "x":  384,
+                                                             "y":  0,
+                                                             "w":  128,
+                                                             "h":  128
+                                                         },
+                                               "rotated":  false,
+                                               "trimmed":  false,
+                                               "spriteSourceSize":  {
+                                                                        "x":  0,
+                                                                        "y":  0,
+                                                                        "w":  128,
+                                                                        "h":  128
+                                                                    },
+                                               "sourceSize":  {
+                                                                  "w":  128,
+                                                                  "h":  128
+                                                              },
+                                               "anchor":  {
+                                                              "x":  0.5,
+                                                              "y":  0.5
+                                                          }
+                                           },
+                   "urban_3_idle004.png":  {
+                                               "frame":  {
+                                                             "x":  512,
+                                                             "y":  0,
+                                                             "w":  128,
+                                                             "h":  128
+                                                         },
+                                               "rotated":  false,
+                                               "trimmed":  false,
+                                               "spriteSourceSize":  {
+                                                                        "x":  0,
+                                                                        "y":  0,
+                                                                        "w":  128,
+                                                                        "h":  128
+                                                                    },
+                                               "sourceSize":  {
+                                                                  "w":  128,
+                                                                  "h":  128
+                                                              },
+                                               "anchor":  {
+                                                              "x":  0.5,
+                                                              "y":  0.5
+                                                          }
+                                           },
+                   "urban_3_idle005.png":  {
+                                               "frame":  {
+                                                             "x":  640,
+                                                             "y":  0,
+                                                             "w":  128,
+                                                             "h":  128
+                                                         },
+                                               "rotated":  false,
+                                               "trimmed":  false,
+                                               "spriteSourceSize":  {
+                                                                        "x":  0,
+                                                                        "y":  0,
+                                                                        "w":  128,
+                                                                        "h":  128
+                                                                    },
+                                               "sourceSize":  {
+                                                                  "w":  128,
+                                                                  "h":  128
+                                                              },
+                                               "anchor":  {
+                                                              "x":  0.5,
+                                                              "y":  0.5
+                                                          }
+                                           }
+               },
+    "animations":  {
+                       "frames":  [
+                                      "urban_3_idle000.png",
+                                      "urban_3_idle001.png",
+                                      "urban_3_idle002.png",
+                                      "urban_3_idle003.png",
+                                      "urban_3_idle004.png",
+                                      "urban_3_idle005.png"
+                                  ]
+                   },
+    "meta":  {
+                 "app":  "Jumping_Game_Pixi_SpriteSheet_Generator",
+                 "version":  "1.1",
+                 "image":  "Idle.png",
+                 "format":  "RGBA8888",
+                 "size":  {
+                              "w":  768,
+                              "h":  128
+                          },
+                 "scale":  "1"
+             }
+}

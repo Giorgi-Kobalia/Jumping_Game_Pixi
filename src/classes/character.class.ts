@@ -51,6 +51,7 @@ export class Character<T extends string> {
         ? this.config.assetKeyResolver(type)
         : type;
       const texture = Assets.get(assetKey);
+      if (!texture) continue;
       const firstFrameTex = Object.values(texture.textures ?? {})[0] as
         | { source?: { scaleMode?: string } }
         | undefined;
@@ -149,11 +150,6 @@ export class Character<T extends string> {
     }
   }
 
-  setSize(size: SizeType) {
-    if (!this.sprite) return;
-    this.sprite.setSize(size.width, size.height);
-  }
-
   setMirrored(mirrored: boolean) {
     for (const sprite of Object.values(this.sprites) as (
       | AnimatedSprite
@@ -164,13 +160,6 @@ export class Character<T extends string> {
         ? -Math.abs(sprite.scale.x)
         : Math.abs(sprite.scale.x);
     }
-  }
-
-  setAnimationSpeedMultiplier(type: T, multiplier: number) {
-    const targetSprite = this.sprites[type];
-    if (!targetSprite) return;
-    targetSprite.animationSpeed =
-      this.config.animations[type].animationSpeed * multiplier;
   }
 
   setVisualTransform(scaleX: number, scaleY: number, rotation = 0) {

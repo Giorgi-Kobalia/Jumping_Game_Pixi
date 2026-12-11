@@ -1,10 +1,6 @@
 import { ZombieType, ZombieVariant } from "../types";
 
 export const ZOMBIE_CONSTANTS = {
-  zombie: {
-    width: 196,
-    height: 196,
-  },
   container: {
     x: 1300,
     y: 440,
@@ -32,15 +28,43 @@ export const ZOMBIE_VARIANT_CONFIGS: Record<ZombieVariant, ZombieVariantConfig> 
       size: { width: 196, height: 196 },
       yOffset: 0,
       hitBox: { width: 28, height: 100, offsetX: -50 },
-      defaultSpeedMultiplier: 0.98,
-      moveAnimation: ZombieType.RUN,
+      defaultSpeedMultiplier: 0.9,
+      moveAnimation: ZombieType.WALK,
     },
     [ZombieVariant.MAN]: {
       size: { width: 204, height: 204 },
       yOffset: -4,
       hitBox: { width: 34, height: 106, offsetX: -48 },
-      defaultSpeedMultiplier: 1.12,
-      moveAnimation: ZombieType.RUN,
+      defaultSpeedMultiplier: 0.92,
+      moveAnimation: ZombieType.WALK,
+    },
+    [ZombieVariant.URBAN_1]: {
+      size: { width: 256, height: 256 },
+      yOffset: -30,
+      hitBox: { width: 34, height: 112, offsetX: -17, offsetY: 14 },
+      defaultSpeedMultiplier: 0.9,
+      moveAnimation: ZombieType.WALK,
+    },
+    [ZombieVariant.URBAN_2]: {
+      size: { width: 256, height: 256 },
+      yOffset: -30,
+      hitBox: { width: 32, height: 112, offsetX: -16, offsetY: 14 },
+      defaultSpeedMultiplier: 0.96,
+      moveAnimation: ZombieType.WALK,
+    },
+    [ZombieVariant.URBAN_3]: {
+      size: { width: 256, height: 256 },
+      yOffset: -30,
+      hitBox: { width: 36, height: 112, offsetX: -18, offsetY: 14 },
+      defaultSpeedMultiplier: 0.86,
+      moveAnimation: ZombieType.WALK,
+    },
+    [ZombieVariant.URBAN_4]: {
+      size: { width: 256, height: 256 },
+      yOffset: -30,
+      hitBox: { width: 32, height: 112, offsetX: -16, offsetY: 14 },
+      defaultSpeedMultiplier: 0.94,
+      moveAnimation: ZombieType.WALK,
     },
   };
 

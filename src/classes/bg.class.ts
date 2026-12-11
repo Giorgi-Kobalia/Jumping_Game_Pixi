@@ -1,6 +1,6 @@
-import { Assets, Container, Sprite, Texture, TilingSprite } from "pixi.js";
+import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { BG_ADDITIONAL_CONSTANTS, BG_CONSTANTS, GAME_CONSTANTS } from "../constants";
-import { createTillingSprite, ViewportMetrics } from "../functions";
+import { ViewportMetrics } from "../functions";
 import { BgPropsManager } from "./bg-props.class";
 
 // Native cool storm-night progression matching the original slate-blue city art
@@ -31,7 +31,7 @@ function fillDitheredBand(
 ) {
   const height = Math.max(1, yEnd - yStart);
   for (let y = yStart; y < yEnd; y++) {
-    const t = (y - yStart) / height; // 0 at top -> 1 at bottom
+    const t = (y - yStart) / height;
     for (let x = 0; x < width; x++) {
       const threshold = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
       ctx.fillStyle = t > threshold ? bottomColor : topColor;
@@ -46,15 +46,11 @@ function createSkyGradientTexture(): Texture {
   canvas.height = 96;
   const ctx = canvas.getContext("2d")!;
 
-  // Native palette tones sampled directly from layer_1_ground & layer_8_fg_buildings:
-  // #151D28 (midnight navy) -> #202E37 -> #394A50 -> #577277 (exact top of layer_1_ground)
   ctx.fillStyle = "#151D28";
   ctx.fillRect(0, 0, canvas.width, 10);
   fillDitheredBand(ctx, canvas.width, 10, 32, "#151D28", "#202E37");
   fillDitheredBand(ctx, canvas.width, 32, 58, "#202E37", "#394A50");
   fillDitheredBand(ctx, canvas.width, 58, 84, "#394A50", "#577277");
-
-  // Exact #577277 band at bottom to join seamlessly with layer_1_ground.png
   ctx.fillStyle = "#577277";
   ctx.fillRect(0, 84, canvas.width, 12);
 
@@ -69,7 +65,6 @@ function createUpperStarsTexture(): Texture {
   canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
 
-  // Deterministic crisp pixel-art starfield matching layer_2_stars.png
   let seed = 4219;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -103,8 +98,6 @@ function createRoadExtensionTexture(): Texture {
   canvas.height = 96;
   const ctx = canvas.getContext("2d")!;
 
-  // Native sidewalk & building shadow palette:
-  // #819796 / #577277 (sidewalk) -> #4D666B (curb) -> #2F3D49 -> #202E37 -> #151D28
   ctx.fillStyle = "#819796";
   ctx.fillRect(0, 0, canvas.width, 1);
   ctx.fillStyle = "#577277";
@@ -114,7 +107,6 @@ function createRoadExtensionTexture(): Texture {
   ctx.fillStyle = "#2F3D49";
   ctx.fillRect(0, 4, canvas.width, 2);
 
-  // Subtle concrete curb joints matching wall panel rhythm
   ctx.fillStyle = "#202E37";
   for (let x = 16; x < canvas.width; x += 32) {
     ctx.fillRect(x, 1, 1, 3);
@@ -124,13 +116,11 @@ function createRoadExtensionTexture(): Texture {
     ctx.fillRect(x, 1, 1, 1);
   }
 
-  // Pixel-art dithered dark slate-blue night pavement below curb
   fillDitheredBand(ctx, canvas.width, 6, 24, "#2F3D49", "#202E37");
   fillDitheredBand(ctx, canvas.width, 24, 58, "#202E37", "#151D28");
   ctx.fillStyle = "#151D28";
   ctx.fillRect(0, 58, canvas.width, canvas.height - 58);
 
-  // Deterministic subtle pavement grain & wet rain reflection glints
   let seed = 9173;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -145,7 +135,6 @@ function createRoadExtensionTexture(): Texture {
     ctx.fillRect(x, y, w, 1);
   }
 
-  // Subtle wet street shimmer streaks
   ctx.fillStyle = "rgba(129, 151, 150, 0.16)";
   ctx.fillRect(22, 14, 14, 1);
   ctx.fillRect(78, 20, 18, 1);
@@ -156,6 +145,87 @@ function createRoadExtensionTexture(): Texture {
   return texture;
 }
 
+/**
+ * Standard batched Sprite scrolling strip (replaces Pixi TilingSprite).
+ * Uses high-precision vertex translation and batches with the default Sprite shader —
+ * eliminating Android WebGL TilingSpritePipe shader switches and mediump UV jitter.
+ */
+type ScrollingStrip = {
+  container: Container;
+  texture: Texture;
+  sprites: Sprite[];
+  tileW: number;
+  tileH: number;
+  scaleX: number;
+  scaleY: number;
+  baseY: number;
+  offsetX: number;
+  startX: number;
+  dim: number;
+};
+
+function createScrollingStrip(
+  texture: Texture,
+  scaleX: number,
+  scaleY: number,
+  baseY: number,
+  dim = 1
+): ScrollingStrip {
+  const container = new Container();
+  container.eventMode = "none";
+  container.y = baseY;
+
+  const tileW = texture.width * scaleX;
+  const tileH = texture.height * scaleY;
+
+  const strip: ScrollingStrip = {
+    container,
+    texture,
+    sprites: [],
+    tileW,
+    tileH,
+    scaleX,
+    scaleY,
+    baseY,
+    offsetX: 0,
+    startX: 0,
+    dim,
+  };
+
+  ensureStripTiles(strip, GAME_CONSTANTS.width + GAME_CONSTANTS.bleed * 2);
+  return strip;
+}
+
+function ensureStripTiles(strip: ScrollingStrip, requiredWidth: number) {
+  const needed = Math.max(2, Math.ceil(requiredWidth / strip.tileW) + 1);
+  while (strip.sprites.length < needed) {
+    const idx = strip.sprites.length;
+    const s = new Sprite(strip.texture);
+    s.scale.set(strip.scaleX, strip.scaleY);
+    // Slight 0.5px overlap prevents any hairline seam between adjacent tiles at fractional scales
+    s.x = idx * strip.tileW;
+    s.width = strip.tileW + 0.5;
+    strip.container.addChild(s);
+    strip.sprites.push(s);
+  }
+}
+
+function setStripScroll(strip: ScrollingStrip, nextOffsetX: number) {
+  let wrapped = nextOffsetX;
+  if (strip.tileW > 0) {
+    wrapped = wrapped % strip.tileW;
+    if (wrapped > 0) wrapped -= strip.tileW;
+  }
+  strip.offsetX = wrapped;
+  strip.container.x = strip.startX + wrapped;
+}
+
+function setStripTint(strip: ScrollingStrip, tint: number) {
+  for (let i = 0; i < strip.sprites.length; i++) {
+    strip.sprites[i].tint = tint;
+  }
+}
+
 export class Bg {
   public container = new Container();
   public skyEffectsContainer = new Container();
@@ -164,60 +234,49 @@ export class Bg {
   public homelessSpeechContainer = new Container();
   public whatSpeechContainer = new Container();
   public props = new BgPropsManager();
-  public bgElements: TilingSprite[] = [];
 
-  private skyExtension?: TilingSprite;
-  private upperStars?: TilingSprite;
-  private roadExtension?: TilingSprite;
-  private layerTopOffsets: number[] = [];
-  private layerTileWidths: number[] = [];
+  private bgStrips: ScrollingStrip[] = [];
+  private skyExtension?: Sprite;
+  private upperStars?: ScrollingStrip;
+  private roadExtension?: ScrollingStrip;
 
   private currentTint = { r: 255, g: 255, b: 255 };
   private targetTint = { r: 255, g: 255, b: 255 };
 
   init() {
-    this.skyExtension = new TilingSprite({
-      texture: createSkyGradientTexture(),
-      width: GAME_CONSTANTS.width,
-      height: 120,
-    });
-    this.skyExtension.tileScale.set(PIXEL_ART_SCALE);
+    this.skyExtension = new Sprite(createSkyGradientTexture());
     this.container.addChild(this.skyExtension);
 
-    this.upperStars = new TilingSprite({
-      texture: createUpperStarsTexture(),
-      width: GAME_CONSTANTS.width,
-      height: 120,
-    });
-    this.upperStars.tileScale.set(PIXEL_ART_SCALE);
-    this.container.addChild(this.upperStars);
+    this.upperStars = createScrollingStrip(
+      createUpperStarsTexture(),
+      PIXEL_ART_SCALE,
+      PIXEL_ART_SCALE,
+      0
+    );
+    this.container.addChild(this.upperStars.container);
 
     BG_CONSTANTS.forEach((element, idx) => {
-      const spriteContainer = createTillingSprite(
-        element.img,
-        0,
-        0,
-        GAME_CONSTANTS.width,
-        GAME_CONSTANTS.height
+      const baseTex: Texture = Assets.get(element.img);
+      baseTex.source.scaleMode = "linear";
+
+      // Crop texture vertically to its non-transparent row band to cut mobile GPU overdraw
+      const cropH = Math.max(1, element.maxY - element.minY);
+      const croppedTex = new Texture({
+        source: baseTex.source,
+        frame: new Rectangle(0, element.minY, baseTex.width, cropH),
+      });
+
+      const baseY = element.minY * PIXEL_ART_SCALE;
+      const strip = createScrollingStrip(
+        croppedTex,
+        PIXEL_ART_SCALE,
+        PIXEL_ART_SCALE,
+        baseY,
+        element.dim ?? 1
       );
 
-      // Crop each TilingSprite vertically to its non-transparent band to cut mobile GPU overdraw
-      const top = Math.floor(element.minY * PIXEL_ART_SCALE);
-      const bottom = Math.min(
-        GAME_CONSTANTS.height,
-        Math.ceil(element.maxY * PIXEL_ART_SCALE)
-      );
-      spriteContainer.y = top;
-      spriteContainer.height = Math.max(1, bottom - top);
-      spriteContainer.tilePosition.y = -top;
-
-      this.layerTopOffsets.push(top);
-      this.layerTileWidths.push(
-        spriteContainer.texture.width * spriteContainer.tileScale.x
-      );
-
-      this.container.addChild(spriteContainer);
-      this.bgElements.push(spriteContainer);
+      this.container.addChild(strip.container);
+      this.bgStrips.push(strip);
 
       // Place sky lightning layer behind buildings (after clouds2, before farBuildings)
       if (idx === 4) {
@@ -227,17 +286,17 @@ export class Bg {
     });
 
     // Frame the full moon nicely in the upper-right sky of the viewport
-    if (this.bgElements[2]) {
-      this.bgElements[2].tilePosition.x = -480;
+    if (this.bgStrips[2]) {
+      setStripScroll(this.bgStrips[2], -480);
     }
 
-    this.roadExtension = new TilingSprite({
-      texture: createRoadExtensionTexture(),
-      width: GAME_CONSTANTS.width,
-      height: 120,
-    });
-    this.roadExtension.tileScale.set(PIXEL_ART_SCALE);
-    this.container.addChild(this.roadExtension);
+    this.roadExtension = createScrollingStrip(
+      createRoadExtensionTexture(),
+      PIXEL_ART_SCALE,
+      PIXEL_ART_SCALE,
+      GAME_CONSTANTS.height - 2
+    );
+    this.container.addChild(this.roadExtension.container);
 
     this.props.init();
     this.container.addChild(this.props.container);
@@ -250,88 +309,79 @@ export class Bg {
     const fullWidth = viewport.width + bleed * 2;
     const startX = -bleed;
 
-    // Sky & upper starfield extension above y=0 (anchored at bottom so #577277 meets y=0 exactly)
+    // Sky extension above y=0
     const skyHeight = Math.max(0, viewport.topExtra + bleed + 6);
     if (this.skyExtension) {
       this.skyExtension.visible = skyHeight > 0;
       this.skyExtension.position.set(startX, viewport.topY - bleed);
       this.skyExtension.width = fullWidth;
       this.skyExtension.height = skyHeight;
-      const scaleY = Math.max(PIXEL_ART_SCALE, skyHeight / 96);
-      this.skyExtension.tileScale.set(PIXEL_ART_SCALE, scaleY);
-      this.skyExtension.tilePosition.y = skyHeight - 96 * scaleY;
     }
 
     if (this.upperStars) {
-      this.upperStars.visible = viewport.topExtra > 2;
-      this.upperStars.position.set(startX, viewport.topY - bleed);
-      this.upperStars.width = fullWidth;
-      this.upperStars.height = Math.max(1, viewport.topExtra + bleed + 4);
+      this.upperStars.container.visible = viewport.topExtra > 2;
+      this.upperStars.startX = startX;
+      this.upperStars.container.y = viewport.topY - bleed;
+      ensureStripTiles(this.upperStars, fullWidth);
+      setStripScroll(this.upperStars, this.upperStars.offsetX);
     }
 
-    // Core 9 parallax layers expand horizontally across full viewport + shake bleed
-    for (let i = 0; i < this.bgElements.length; i++) {
-      const layer = this.bgElements[i];
-      const baseTop = this.layerTopOffsets[i] ?? 0;
-      layer.x = startX;
-      layer.width = fullWidth;
+    // Core 9 parallax layers
+    for (let i = 0; i < this.bgStrips.length; i++) {
+      const strip = this.bgStrips[i];
+      strip.startX = startX;
+      ensureStripTiles(strip, fullWidth);
+      setStripScroll(strip, strip.offsetX);
 
-      // Gently lift moon & clouds into expanded night sky on taller viewports
       if (i === 2) {
-        layer.y = baseTop - Math.min(viewport.topExtra * 0.45, 70);
+        strip.container.y = strip.baseY - Math.min(viewport.topExtra * 0.45, 70);
       } else if (i === 3) {
-        layer.y = baseTop - Math.min(viewport.topExtra * 0.25, 40);
+        strip.container.y = strip.baseY - Math.min(viewport.topExtra * 0.25, 40);
       } else if (i === 4) {
-        layer.y = baseTop - Math.min(viewport.topExtra * 0.15, 24);
+        strip.container.y = strip.baseY - Math.min(viewport.topExtra * 0.15, 24);
       } else {
-        layer.y = baseTop;
+        strip.container.y = strip.baseY;
       }
     }
 
     // Seamless scrolling curb + dark slate pavement below y=566
     if (this.roadExtension) {
       const roadHeight = Math.max(0, viewport.bottomExtra + bleed + 6);
-      this.roadExtension.visible = roadHeight > 0;
-      this.roadExtension.position.set(startX, GAME_CONSTANTS.height - 2);
-      this.roadExtension.width = fullWidth;
-      this.roadExtension.height = roadHeight;
+      this.roadExtension.container.visible = roadHeight > 0;
+      this.roadExtension.startX = startX;
+      this.roadExtension.container.y = GAME_CONSTANTS.height - 2;
+      this.roadExtension.container.scale.y =
+        roadHeight > this.roadExtension.tileH
+          ? roadHeight / this.roadExtension.tileH
+          : 1;
+      ensureStripTiles(this.roadExtension, fullWidth);
+      setStripScroll(this.roadExtension, this.roadExtension.offsetX);
     }
 
+    this.applyTint();
     this.props.resize(viewport);
   }
 
   scroll(zombieSpeed: number, dt: number) {
-    // Wrap tilePosition.x modulo tileWidth every frame so mobile mediump WebGL UVs never lose precision
-    for (let i = 0; i < this.bgElements.length; i++) {
-      const layer = this.bgElements[i];
-      const tileW = this.layerTileWidths[i];
-      let nextX = layer.tilePosition.x - zombieSpeed * BG_CONSTANTS[i].speed * dt;
-      if (tileW > 0 && nextX <= -tileW) {
-        nextX %= tileW;
-      }
-      layer.tilePosition.x = nextX;
+    for (let i = 0; i < this.bgStrips.length; i++) {
+      const strip = this.bgStrips[i];
+      setStripScroll(strip, strip.offsetX - zombieSpeed * BG_CONSTANTS[i].speed * dt);
     }
 
-    if (this.upperStars && this.upperStars.visible) {
-      const tileW = this.upperStars.texture.width * this.upperStars.tileScale.x;
-      let nextX =
-        this.upperStars.tilePosition.x - zombieSpeed * BG_CONSTANTS[1].speed * dt;
-      if (tileW > 0 && nextX <= -tileW) {
-        nextX %= tileW;
-      }
-      this.upperStars.tilePosition.x = nextX;
+    if (this.upperStars && this.upperStars.container.visible) {
+      setStripScroll(
+        this.upperStars,
+        this.upperStars.offsetX - zombieSpeed * BG_CONSTANTS[1].speed * dt
+      );
     }
 
     const groundSpeed = BG_CONSTANTS[0].speed;
     const groundDelta = zombieSpeed * groundSpeed * dt;
-    if (this.roadExtension && this.roadExtension.visible) {
-      const tileW =
-        this.roadExtension.texture.width * this.roadExtension.tileScale.x;
-      let nextX = this.roadExtension.tilePosition.x - groundDelta;
-      if (tileW > 0 && nextX <= -tileW) {
-        nextX %= tileW;
-      }
-      this.roadExtension.tilePosition.x = nextX;
+    if (this.roadExtension && this.roadExtension.container.visible) {
+      setStripScroll(
+        this.roadExtension,
+        this.roadExtension.offsetX - groundDelta
+      );
     }
 
     // Keep the woman's body on the sidewalk and scroll it naturally off-screen once the chase starts
@@ -419,19 +469,19 @@ export class Bg {
       this.skyExtension.tint = tint;
     }
     if (this.upperStars) {
-      this.upperStars.tint = tint;
+      setStripTint(this.upperStars, tint);
     }
     if (this.roadExtension) {
-      this.roadExtension.tint = tint;
+      setStripTint(this.roadExtension, tint);
     }
 
-    for (let i = 0; i < this.bgElements.length; i++) {
-      const dim = BG_CONSTANTS[i].dim ?? 1;
+    for (let i = 0; i < this.bgStrips.length; i++) {
+      const dim = this.bgStrips[i].dim;
       const layerTint =
         (Math.round(this.currentTint.r * dim) << 16) |
         (Math.round(this.currentTint.g * dim) << 8) |
         Math.round(this.currentTint.b * dim);
-      this.bgElements[i].tint = layerTint;
+      setStripTint(this.bgStrips[i], layerTint);
     }
 
     this.props.setTint(

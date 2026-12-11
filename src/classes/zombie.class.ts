@@ -24,7 +24,7 @@ export class Zombie extends Character<ZombieType> {
       defaultSize: variantConfig.size,
       hitBox: variantConfig.hitBox,
       animations: ZOMBIE_ANIMATION,
-      initialAnimation: ZombieType.WALK,
+      initialAnimation: variantConfig.moveAnimation,
       mirrored: true,
       assetKeyResolver: (type) => type.replace(/^zombie_/, `${variant}_`),
     });

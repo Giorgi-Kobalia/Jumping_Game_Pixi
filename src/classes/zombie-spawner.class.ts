@@ -8,12 +8,25 @@ import {
 import { ZombieType, ZombieVariant } from "../types";
 import { ViewportMetrics } from "../functions";
 
-type WaveType = "single_wild" | "single_woman" | "single_man" | "pair";
+type WaveType =
+  | "single_wild"
+  | "single_woman"
+  | "single_man"
+  | "single_urban_1"
+  | "single_urban_2"
+  | "single_urban_3"
+  | "single_urban_4"
+  | "pair";
 
 const ALL_WAVE_TYPES: WaveType[] = [
   "single_wild",
   "single_woman",
   "single_man",
+  "single_urban_1",
+  "single_urban_2",
+  "single_urban_3",
+  "single_urban_4",
+  "pair",
   "pair",
 ];
 
@@ -36,6 +49,14 @@ export class ZombieSpawner {
       new Zombie(ZombieVariant.WOMAN),
       new Zombie(ZombieVariant.WOMAN),
       new Zombie(ZombieVariant.MAN),
+      new Zombie(ZombieVariant.URBAN_1),
+      new Zombie(ZombieVariant.URBAN_1),
+      new Zombie(ZombieVariant.URBAN_2),
+      new Zombie(ZombieVariant.URBAN_2),
+      new Zombie(ZombieVariant.URBAN_3),
+      new Zombie(ZombieVariant.URBAN_3),
+      new Zombie(ZombieVariant.URBAN_4),
+      new Zombie(ZombieVariant.URBAN_4),
     ];
   }
 
@@ -62,7 +83,7 @@ export class ZombieSpawner {
     }
   }
 
-  startRun(baseSpeed: number, initialSpeed: number) {
+  startRun() {
     for (const zombie of this.pool) {
       if (zombie !== this._leadZombie) {
         zombie.deactivate();
@@ -77,7 +98,6 @@ export class ZombieSpawner {
     this._leadZombie.container.visible = true;
     this._leadZombie.speedMultiplier = this._leadZombie.defaultSpeedMultiplier;
     this._leadZombie.setAnimation(this._leadZombie.moveAnimation);
-    this.applyMoveAnimSpeed(this._leadZombie, baseSpeed, initialSpeed);
   }
 
   resetForGreeting(idleX: number) {
@@ -99,7 +119,6 @@ export class ZombieSpawner {
     dt: number,
     deltaMS: number,
     baseSpeed: number,
-    initialSpeed: number,
     onZombiePassed: (zombie: Zombie) => void
   ) {
     let activeCount = 0;
@@ -126,7 +145,7 @@ export class ZombieSpawner {
       if (this.spawnCooldownMs > 0) return;
     }
 
-    this.spawnNextWave(baseSpeed, initialSpeed);
+    this.spawnNextWave();
     this.spawnCooldownMs = 120 + Math.random() * 340;
   }
 
@@ -149,14 +168,6 @@ export class ZombieSpawner {
     return null;
   }
 
-  syncAnimationSpeeds(baseSpeed: number, initialSpeed: number) {
-    for (const zombie of this.pool) {
-      if (zombie.active) {
-        this.applyMoveAnimSpeed(zombie, baseSpeed, initialSpeed);
-      }
-    }
-  }
-
   setAllIdleExcept(activeActor?: Zombie, targetX?: number) {
     for (const zombie of this.pool) {
       if (zombie === activeActor) continue;
@@ -168,10 +179,6 @@ export class ZombieSpawner {
         zombie.setAnimation(ZombieType.IDLE);
       }
     }
-  }
-
-  getActiveOthers(activeActor: Zombie): Zombie[] {
-    return this.pool.filter((z) => z.active && z !== activeActor);
   }
 
   pauseAll() {
@@ -204,9 +211,7 @@ export class ZombieSpawner {
   private activateZombie(
     variant: ZombieVariant,
     x: number,
-    speedMultiplier: number,
-    baseSpeed: number,
-    initialSpeed: number
+    speedMultiplier: number
   ): Zombie | null {
     const zombie = this.acquire(variant);
     if (!zombie) return null;
@@ -218,17 +223,7 @@ export class ZombieSpawner {
     zombie.container.visible = true;
     zombie.setDebugHitBox(this.debugHitBoxes);
     zombie.setAnimation(zombie.moveAnimation);
-    this.applyMoveAnimSpeed(zombie, baseSpeed, initialSpeed);
     return zombie;
-  }
-
-  private applyMoveAnimSpeed(
-    zombie: Zombie,
-    _baseSpeed: number,
-    _initialSpeed: number
-  ) {
-    // Keep standard constant 1.0x animation speed so low-frame cycles never look frantic
-    zombie.setAnimationSpeedMultiplier(zombie.moveAnimation, 1);
   }
 
   private pickNextWave(): WaveType {
@@ -254,7 +249,7 @@ export class ZombieSpawner {
     return next;
   }
 
-  private spawnNextWave(baseSpeed: number, initialSpeed: number) {
+  private spawnNextWave() {
     const wave = this.pickNextWave();
 
     switch (wave) {
@@ -262,9 +257,7 @@ export class ZombieSpawner {
         this.activateZombie(
           ZombieVariant.WILD,
           this.spawnX,
-          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.WILD].defaultSpeedMultiplier,
-          baseSpeed,
-          initialSpeed
+          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.WILD].defaultSpeedMultiplier
         );
         break;
 
@@ -272,9 +265,7 @@ export class ZombieSpawner {
         this.activateZombie(
           ZombieVariant.WOMAN,
           this.spawnX,
-          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.WOMAN].defaultSpeedMultiplier,
-          baseSpeed,
-          initialSpeed
+          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.WOMAN].defaultSpeedMultiplier
         );
         break;
 
@@ -282,33 +273,44 @@ export class ZombieSpawner {
         this.activateZombie(
           ZombieVariant.MAN,
           this.spawnX,
-          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.MAN].defaultSpeedMultiplier,
-          baseSpeed,
-          initialSpeed
+          ZOMBIE_VARIANT_CONFIGS[ZombieVariant.MAN].defaultSpeedMultiplier
         );
         break;
 
-      case "pair": {
-        const pairGap = 115 + Math.random() * 25;
-        // Randomly spawn either a walking WILD pair or a running WOMAN pair
-        const useWalkers = Math.random() < 0.5;
-        const variant = useWalkers ? ZombieVariant.WILD : ZombieVariant.WOMAN;
-        const speedMult = useWalkers ? 0.82 : 0.94;
-
+      case "single_urban_1":
+      case "single_urban_2":
+      case "single_urban_3":
+      case "single_urban_4": {
+        const variantMap: Record<string, ZombieVariant> = {
+          single_urban_1: ZombieVariant.URBAN_1,
+          single_urban_2: ZombieVariant.URBAN_2,
+          single_urban_3: ZombieVariant.URBAN_3,
+          single_urban_4: ZombieVariant.URBAN_4,
+        };
+        const variant = variantMap[wave];
         this.activateZombie(
           variant,
           this.spawnX,
-          speedMult,
-          baseSpeed,
-          initialSpeed
+          ZOMBIE_VARIANT_CONFIGS[variant].defaultSpeedMultiplier
         );
-        this.activateZombie(
-          variant,
-          this.spawnX + pairGap,
-          speedMult,
-          baseSpeed,
-          initialSpeed
-        );
+        break;
+      }
+
+      case "pair": {
+        const pairGap = 115 + Math.random() * 25;
+        const pairChoices: Array<{ variant: ZombieVariant; speed: number }> = [
+          { variant: ZombieVariant.WILD, speed: 0.82 },
+          { variant: ZombieVariant.WOMAN, speed: 0.88 },
+          { variant: ZombieVariant.URBAN_1, speed: 0.88 },
+          { variant: ZombieVariant.URBAN_2, speed: 0.92 },
+          { variant: ZombieVariant.URBAN_3, speed: 0.86 },
+          { variant: ZombieVariant.URBAN_4, speed: 0.9 },
+        ];
+        const pick =
+          pairChoices[Math.floor(Math.random() * pairChoices.length)];
+
+        this.activateZombie(pick.variant, this.spawnX, pick.speed);
+        this.activateZombie(pick.variant, this.spawnX + pairGap, pick.speed);
         break;
       }
     }

@@ -80,6 +80,8 @@ export class Layout {
   private heroScaleX = 1;
   private heroScaleY = 1;
   private heroRotation = 0;
+  private smoothedDt = 1;
+  private frameDt = 1;
 
   private readonly initialRainLevel = 0.12;
   private readonly introDropMs = 11800;
@@ -97,8 +99,8 @@ export class Layout {
 
   public ticker: Ticker = new Ticker();
 
-  private getDeltaTime(ticker: Ticker): number {
-    return Math.min(Math.max(ticker.deltaTime, 0), 3);
+  private getDeltaTime(_ticker: Ticker): number {
+    return this.frameDt;
   }
 
   init(sharedTicker?: Ticker) {
@@ -297,16 +299,27 @@ export class Layout {
       .fill({ color });
 
     if (this.soundOn) {
-      g.arc(24, 22, 5.5, -0.65, 0.65).stroke({
-        color: 0xe6b85c,
-        width: 2.2,
-        cap: "round",
-      });
-      g.arc(24, 22, 9.5, -0.7, 0.7).stroke({
-        color: 0xe6b85c,
-        width: 2.2,
-        cap: "round",
-      });
+      // Explicit moveTo/lineTo polylines prevent Pixi v8 arc() stroke spikes on Android WebGL
+      g.moveTo(27.5, 17.5)
+        .lineTo(29.5, 20.5)
+        .lineTo(29.5, 23.5)
+        .lineTo(27.5, 26.5)
+        .stroke({
+          color: 0xe6b85c,
+          width: 2.2,
+          cap: "round",
+          join: "round",
+        });
+      g.moveTo(31.5, 14.5)
+        .lineTo(34.5, 19.5)
+        .lineTo(34.5, 24.5)
+        .lineTo(31.5, 29.5)
+        .stroke({
+          color: 0xe6b85c,
+          width: 2.2,
+          cap: "round",
+          join: "round",
+        });
     } else {
       g.moveTo(27, 17).lineTo(35, 27).stroke({
         color: 0xd94234,
@@ -613,6 +626,8 @@ export class Layout {
     this.isPaused = false;
     if (!this.isInitialized) return;
 
+    this.smoothedDt = 1;
+    this.frameDt = 1;
     this.ticker.start();
     this.homeless.resumeAnimation();
     this.zombieSpawner.resumeAll();
@@ -623,7 +638,12 @@ export class Layout {
   }
 
   private updateEffects = (ticker: Ticker) => {
-    const dt = this.getDeltaTime(ticker);
+    // Compute smoothed frame deltaTime ONCE per frame so all parallax & entities share jitter-free motion
+    const rawDt = Math.min(Math.max(ticker.deltaTime, 0.1), 2.5);
+    this.smoothedDt += (rawDt - this.smoothedDt) * 0.22;
+    this.frameDt = this.smoothedDt;
+    const dt = this.frameDt;
+
     const activeWorldSpeed =
       this.state === GameState.PLAYING ? this.zombieSpeed : 0;
 
@@ -692,15 +712,6 @@ export class Layout {
     );
   }
 
-  private syncRunAnimationSpeed() {
-    // Keep standard 1.0x animation speed so low-frame sprites stay clean even at faster X speeds
-    this.homeless.setAnimationSpeedMultiplier(HomelessType.RUN, 1);
-    this.zombieSpawner.syncAnimationSpeeds(
-      this.zombieSpeed,
-      this.initialZombieSpeed
-    );
-  }
-
   private syncStormIntensity(score: number) {
     // Starts as a slow, light drizzle (0.12) and steadily intensifies over score & time
     const rainLevel = Math.min(
@@ -743,7 +754,6 @@ export class Layout {
     if (score > 0 && score % every === 0) {
       if (this.zombieSpeed < max) {
         this.zombieSpeed = Math.min(max, this.zombieSpeed * multiplier);
-        this.syncRunAnimationSpeed();
       }
     }
 
@@ -756,7 +766,6 @@ export class Layout {
       dt,
       ticker.deltaMS,
       this.zombieSpeed,
-      this.initialZombieSpeed,
       this.handleZombiePassed
     );
 
@@ -891,7 +900,6 @@ export class Layout {
     this.setHeroSquash(1, 1, 0);
     this.bg.bodyContainer.visible = false;
     this.zombieSpeed = this.initialZombieSpeed;
-    this.syncRunAnimationSpeed();
     this.runElapsedSec = 0;
     this.effects.clear();
     this.effects.setRainIntensity(this.initialRainLevel, true);
@@ -1111,8 +1119,7 @@ export class Layout {
 
   private beginRun() {
     this.state = GameState.PLAYING;
-    this.zombieSpawner.startRun(this.zombieSpeed, this.initialZombieSpeed);
-    this.syncRunAnimationSpeed();
+    this.zombieSpawner.startRun();
     this.homeless.setAnimation(HomelessType.RUN);
     this.ticker.add(this.applyJumpPhysics);
     this.ticker.add(this.moveZombie);
@@ -1164,19 +1171,11 @@ export class Layout {
     }
 
     if (attacker.variant === ZombieVariant.WILD) {
-      const eaters = [
-        attacker,
-        ...this.zombieSpawner
-          .getActiveOthers(attacker)
-          .filter((z) => z.variant === ZombieVariant.WILD),
-      ];
-      await Promise.all(eaters.map((z) => this.playZombieEating(2, z)));
-      // Keep WILD zombies looping EAT behind the Game Over overlay instead of freezing
-      for (const z of eaters) {
-        if (z.sprite) {
-          z.sprite.loop = true;
-          z.sprite.gotoAndPlay(0);
-        }
+      await this.playZombieEating(2, attacker);
+      // Keep the attacking WILD zombie looping EAT behind the Game Over overlay
+      if (attacker.sprite) {
+        attacker.sprite.loop = true;
+        attacker.sprite.gotoAndPlay(0);
       }
     } else {
       attacker.setAnimation(ZombieType.IDLE);

@@ -52,6 +52,69 @@ jobs:
           npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
 
+      - name: Generate Android launcher icons from resources/icon.png
+        run: |
+          rm -f android/app/src/main/res/drawable/ic_launcher_background.xml android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+          python3 -c "import PIL" 2>/dev/null || pip install --quiet --break-system-packages pillow || pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          src = Image.open("resources/icon.png").convert("RGBA")
+          res_dir = "android/app/src/main/res"
+
+          densities = {
+              "mdpi": (48, 108),
+              "hdpi": (72, 162),
+              "xhdpi": (96, 216),
+              "xxhdpi": (144, 324),
+              "xxxhdpi": (192, 432),
+          }
+
+          for density, (legacy_px, fg_px) in densities.items():
+              out_dir = os.path.join(res_dir, f"mipmap-{density}")
+              os.makedirs(out_dir, exist_ok=True)
+
+              # Legacy square launcher icon
+              legacy = src.resize((legacy_px, legacy_px), Image.LANCZOS)
+              legacy.save(os.path.join(out_dir, "ic_launcher.png"))
+
+              # Circular launcher icon (4x supersampled anti-aliased alpha mask)
+              mask_big = Image.new("L", (legacy_px * 4, legacy_px * 4), 0)
+              ImageDraw.Draw(mask_big).ellipse((0, 0, legacy_px * 4 - 1, legacy_px * 4 - 1), fill=255)
+              mask = mask_big.resize((legacy_px, legacy_px), Image.LANCZOS)
+              round_icon = legacy.copy()
+              round_icon.putalpha(mask)
+              round_icon.save(os.path.join(out_dir, "ic_launcher_round.png"))
+
+              # Adaptive icon foreground (full-bleed 108dp canvas; face sits inside 66% safe zone)
+              fg = src.resize((fg_px, fg_px), Image.LANCZOS)
+              fg.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+
+          values_dir = os.path.join(res_dir, "values")
+          os.makedirs(values_dir, exist_ok=True)
+          with open(os.path.join(values_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as f:
+              f.write(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<resources>\n'
+                  '    <color name="ic_launcher_background">#151D28</color>\n'
+                  '</resources>\n'
+              )
+
+          anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
+          os.makedirs(anydpi_dir, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background"/>\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
+          )
+          for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              with open(os.path.join(anydpi_dir, name), "w", encoding="utf-8") as f:
+                  f.write(adaptive_xml)
+          PY
+
       - name: Configure landscape lock, fullscreen, audio & version
         env:
           VERSION_NAME: ${{ steps.ver.outputs.version }}

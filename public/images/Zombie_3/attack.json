@@ -1,0 +1,119 @@
+﻿{
+    "frames":  {
+                   "urban_3_attack000.png":  {
+                                                 "frame":  {
+                                                               "x":  0,
+                                                               "y":  0,
+                                                               "w":  128,
+                                                               "h":  128
+                                                           },
+                                                 "rotated":  false,
+                                                 "trimmed":  false,
+                                                 "spriteSourceSize":  {
+                                                                          "x":  0,
+                                                                          "y":  0,
+                                                                          "w":  128,
+                                                                          "h":  128
+                                                                      },
+                                                 "sourceSize":  {
+                                                                    "w":  128,
+                                                                    "h":  128
+                                                                },
+                                                 "anchor":  {
+                                                                "x":  0.5,
+                                                                "y":  0.5
+                                                            }
+                                             },
+                   "urban_3_attack001.png":  {
+                                                 "frame":  {
+                                                               "x":  128,
+                                                               "y":  0,
+                                                               "w":  128,
+                                                               "h":  128
+                                                           },
+                                                 "rotated":  false,
+                                                 "trimmed":  false,
+                                                 "spriteSourceSize":  {
+                                                                          "x":  0,
+                                                                          "y":  0,
+                                                                          "w":  128,
+                                                                          "h":  128
+                                                                      },
+                                                 "sourceSize":  {
+                                                                    "w":  128,
+                                                                    "h":  128
+                                                                },
+                                                 "anchor":  {
+                                                                "x":  0.5,
+                                                                "y":  0.5
+                                                            }
+                                             },
+                   "urban_3_attack002.png":  {
+                                                 "frame":  {
+                                                               "x":  256,
+                                                               "y":  0,
+                                                               "w":  128,
+                                                               "h":  128
+                                                           },
+                                                 "rotated":  false,
+                                                 "trimmed":  false,
+                                                 "spriteSourceSize":  {
+                                                                          "x":  0,
+                                                                          "y":  0,
+                                                                          "w":  128,
+                                                                          "h":  128
+                                                                      },
+                                                 "sourceSize":  {
+                                                                    "w":  128,
+                                                                    "h":  128
+                                                                },
+                                                 "anchor":  {
+                                                                "x":  0.5,
+                                                                "y":  0.5
+                                                            }
+                                             },
+                   "urban_3_attack003.png":  {
+                                                 "frame":  {
+                                                               "x":  384,
+                                                               "y":  0,
+                                                               "w":  128,
+                                                               "h":  128
+                                                           },
+                                                 "rotated":  false,
+                                                 "trimmed":  false,
+                                                 "spriteSourceSize":  {
+                                                                          "x":  0,
+                                                                          "y":  0,
+                                                                          "w":  128,
+                                                                          "h":  128
+                                                                      },
+                                                 "sourceSize":  {
+                                                                    "w":  128,
+                                                                    "h":  128
+                                                                },
+                                                 "anchor":  {
+                                                                "x":  0.5,
+                                                                "y":  0.5
+                                                            }
+                                             }
+               },
+    "animations":  {
+                       "frames":  [
+                                      "urban_3_attack000.png",
+                                      "urban_3_attack001.png",
+                                      "urban_3_attack002.png",
+                                      "urban_3_attack003.png"
+                                  ]
+                   },
+    "meta":  {
+                 "app":  "Jumping_Game_Pixi_SpriteSheet_Generator",
+                 "version":  "1.1",
+                 "image":  "Attack.png",
+                 "format":  "RGBA8888",
+                 "size":  {
+                              "w":  512,
+                              "h":  128
+                          },
+                 "scale":  "1"
+             }
+}
