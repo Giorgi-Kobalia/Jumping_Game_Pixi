@@ -54,21 +54,9 @@ document.addEventListener("fullscreenchange", handleFullscreenChange);
 document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 handleResize();
 
-function toggleFullscreen() {
+function requestFullscreen() {
+  if (isDocumentFullscreen()) return;
   const elem = document.documentElement;
-
-  if (isDocumentFullscreen()) {
-    if (document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    } else if (document.webkitExitFullscreen) {
-      document.webkitExitFullscreen();
-    } else if (document.mozCancelFullScreen) {
-      document.mozCancelFullScreen();
-    } else if (document.msExitFullscreen) {
-      document.msExitFullscreen();
-    }
-    return;
-  }
 
   if (elem.requestFullscreen) {
     elem
@@ -83,7 +71,30 @@ function toggleFullscreen() {
   }
 }
 
+function toggleFullscreen() {
+  if (isDocumentFullscreen()) {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    } else if (document.mozCancelFullScreen) {
+      document.mozCancelFullScreen();
+    } else if (document.msExitFullscreen) {
+      document.msExitFullscreen();
+    }
+    return;
+  }
+
+  requestFullscreen();
+}
+
+layout.onRequestFullscreen = requestFullscreen;
 layout.onToggleFullscreen = toggleFullscreen;
+
+// Block native mobile long-press selection, context menu (Android vibration), and drag gestures
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("selectstart", (e) => e.preventDefault());
+document.addEventListener("dragstart", (e) => e.preventDefault());
 
 async function startGame() {
   Assets.addBundle("sprites", {
@@ -102,10 +113,11 @@ async function startGame() {
 
     await app.init({
       resizeTo: window,
-      resolution: Math.max(window.devicePixelRatio, 1),
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
       backgroundAlpha: 0,
-      antialias: true,
+      antialias: false,
+      powerPreference: "high-performance",
     });
 
     sound.add("my-sound", {
@@ -116,6 +128,18 @@ async function startGame() {
     layout.init();
     layout.container.eventMode = "dynamic";
     app.stage.addChild(layout.container);
+    app.canvas.setAttribute("draggable", "false");
+    // Prevent iOS Safari magnifying loupe / pinch-zoom and Android long-press haptics on canvas
+    app.canvas.addEventListener("touchstart", (e) => e.preventDefault(), {
+      passive: false,
+    });
+    app.canvas.addEventListener("touchmove", (e) => e.preventDefault(), {
+      passive: false,
+    });
+    app.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    app.canvas.addEventListener("gesturestart", (e) => e.preventDefault(), {
+      passive: false,
+    });
     gameScene?.appendChild(app.canvas);
     globalThis.__PIXI_APP__ = app;
 

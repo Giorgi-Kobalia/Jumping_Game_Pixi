@@ -43,6 +43,7 @@ export class Layout {
   public soundIcon?: Sprite;
   public fullscreenBtn?: Container;
   public onToggleFullscreen?: () => void;
+  public onRequestFullscreen?: () => void;
 
   private viewport: ViewportMetrics = {
     width: GAME_CONSTANTS.width,
@@ -300,6 +301,7 @@ export class Layout {
 
     this.start.on("pointertap", (e: FederatedPointerEvent) => {
       e.stopPropagation();
+      this.onRequestFullscreen?.();
       this.soundOn = true;
       this.sfx.setMuted(false);
       this.sfx.playClick();

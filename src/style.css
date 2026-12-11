@@ -3,6 +3,12 @@
   padding: 0;
   box-sizing: border-box;
   user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
 }
 
 html,
@@ -11,17 +17,24 @@ body {
   height: 100%;
   overflow: hidden;
   background-color: #151d28;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 #app {
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 #app canvas {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #rotate-message {

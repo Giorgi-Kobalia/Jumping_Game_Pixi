@@ -48,7 +48,7 @@ Open `http://localhost:3000` in your browser. Once assets finish loading, press 
 - **Jump / Double Jump:** `Space`, `ArrowUp`, `W`, or tap/click anywhere on the game area (hold for a higher jump, release early for a short hop)
 - **Fast-Fall (while airborne):** `ArrowDown`, `S`, or swipe down
 - **Sound Toggle:** click/tap the speaker icon in the top-left corner
-- **Fullscreen Toggle:** click/tap the expand/compress icon in the top-right corner
+- **Fullscreen:** enters fullscreen automatically when pressing **START**, or click/tap the expand/compress icon in the top-right corner anytime to toggle
 - **Debug Hitboxes (dev mode only):** press `H`
 - **Mobile Orientation:** rotate your device to landscape (portrait mode automatically pauses the game and prompts you to rotate)
 

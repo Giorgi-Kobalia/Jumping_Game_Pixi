@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { GAME_CONSTANTS } from "../constants";
 import { ViewportMetrics } from "../functions";
 
@@ -21,6 +21,7 @@ type ShockwaveRing = {
 };
 
 type RainDrop = {
+  sprite: Sprite;
   x: number;
   y: number;
   baseLength: number;
@@ -29,6 +30,8 @@ type RainDrop = {
 };
 
 type RainSplash = {
+  sprite: Sprite;
+  active: boolean;
   x: number;
   y: number;
   life: number;
@@ -36,13 +39,9 @@ type RainSplash = {
   maxWidth: number;
 };
 
-type BoltSegment = {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  branch: boolean;
-};
+const MAX_RAIN_DROPS = 110;
+const MAX_RAIN_SPLASHES = 18;
+const RAIN_COLOR = 0xd0e4f2;
 
 export class EffectsManager {
   public container = new Container();
@@ -51,10 +50,10 @@ export class EffectsManager {
 
   private particles: Particle[] = [];
   private rings: ShockwaveRing[] = [];
+  private rainContainer = new Container();
   private rainDrops: RainDrop[] = [];
+  private activeRainCount = 0;
   private rainSplashes: RainSplash[] = [];
-  private rainGraphic = new Graphics();
-  private rainMask = new Graphics();
   private hitFlashGraphic = new Graphics();
 
   // Lightning visuals: sky flash + bolt behind buildings, subtle glare over scene
@@ -71,10 +70,8 @@ export class EffectsManager {
   private lightningElapsedMs = 0;
   private lightningDurationMs = 460;
   private lightningIntensity = 0;
-  private lightningSegments: BoltSegment[] = [];
 
   private rainTopY = 0;
-  private readonly rainBottomY = 562;
   private viewportWidth = GAME_CONSTANTS.width;
   private viewportHeight = GAME_CONSTANTS.height;
 
@@ -88,18 +85,25 @@ export class EffectsManager {
   init(shakeTarget: Container, skyEffectsContainer?: Container) {
     this.shakeTarget = shakeTarget;
 
-    this.rainGraphic.eventMode = "none";
     this.container.eventMode = "none";
     this.overlayContainer.eventMode = "none";
+    this.rainContainer.eventMode = "none";
     this.skyFlashGraphic.eventMode = "none";
     this.lightningBoltGraphic.eventMode = "none";
     this.ambientLightningGraphic.eventMode = "none";
+    this.hitFlashGraphic.eventMode = "none";
 
+    this.initRainPools();
     this.rebuildOverlayBounds();
-    this.rainGraphic.mask = this.rainMask;
+
     this.hitFlashGraphic.alpha = 0;
+    this.hitFlashGraphic.visible = false;
     this.skyFlashGraphic.alpha = 0;
+    this.skyFlashGraphic.visible = false;
     this.ambientLightningGraphic.alpha = 0;
+    this.ambientLightningGraphic.visible = false;
+    this.lightningBoltGraphic.alpha = 0;
+    this.lightningBoltGraphic.visible = false;
 
     if (skyEffectsContainer) {
       skyEffectsContainer.addChild(
@@ -109,11 +113,49 @@ export class EffectsManager {
     }
 
     this.overlayContainer.addChild(
-      this.rainMask,
-      this.rainGraphic,
+      this.rainContainer,
       this.ambientLightningGraphic,
       this.hitFlashGraphic
     );
+  }
+
+  private initRainPools() {
+    for (let i = 0; i < MAX_RAIN_DROPS; i++) {
+      const sprite = new Sprite(Texture.WHITE);
+      sprite.tint = RAIN_COLOR;
+      sprite.anchor.set(0.5, 0);
+      sprite.visible = false;
+      this.rainContainer.addChild(sprite);
+
+      const groundY = 534 + Math.random() * 26;
+      this.rainDrops.push({
+        sprite,
+        x: Math.random() * (this.viewportWidth + 140),
+        y: this.rainTopY + Math.random() * (groundY - this.rainTopY),
+        baseLength: 12 + Math.random() * 9,
+        baseSpeed: 10 + Math.random() * 5.5,
+        groundY,
+      });
+    }
+
+    for (let i = 0; i < MAX_RAIN_SPLASHES; i++) {
+      const sprite = new Sprite(Texture.WHITE);
+      sprite.tint = RAIN_COLOR;
+      sprite.anchor.set(0.5, 0.5);
+      sprite.height = 1.4;
+      sprite.visible = false;
+      this.rainContainer.addChild(sprite);
+
+      this.rainSplashes.push({
+        sprite,
+        active: false,
+        x: 0,
+        y: 0,
+        life: 0,
+        maxLife: 140,
+        maxWidth: 6,
+      });
+    }
   }
 
   resize(viewport: ViewportMetrics) {
@@ -123,8 +165,9 @@ export class EffectsManager {
     this.rainTopY = viewport.topY;
     this.rebuildOverlayBounds();
 
-    if (prevTopY === 0 && viewport.topY < 0 && this.rainDrops.length > 0) {
-      for (const d of this.rainDrops) {
+    if (prevTopY === 0 && viewport.topY < 0) {
+      for (let i = 0; i < this.rainDrops.length; i++) {
+        const d = this.rainDrops[i];
         d.x = Math.random() * (this.viewportWidth + 140);
         d.y = this.rainTopY + Math.random() * (d.groundY - this.rainTopY);
       }
@@ -133,46 +176,14 @@ export class EffectsManager {
 
   private rebuildOverlayBounds() {
     const bleed = GAME_CONSTANTS.bleed;
+    const x = -bleed;
+    const y = this.rainTopY - bleed;
+    const w = this.viewportWidth + bleed * 2;
+    const h = this.viewportHeight + bleed * 2;
 
-    this.rainMask
-      .clear()
-      .rect(
-        -bleed,
-        this.rainTopY - bleed,
-        this.viewportWidth + bleed * 2,
-        this.rainBottomY - this.rainTopY + bleed + 4
-      )
-      .fill(0xffffff);
-
-    this.skyFlashGraphic
-      .clear()
-      .rect(
-        -bleed,
-        this.rainTopY - bleed,
-        this.viewportWidth + bleed * 2,
-        this.viewportHeight + bleed * 2
-      )
-      .fill(0xcfe6ff);
-
-    this.ambientLightningGraphic
-      .clear()
-      .rect(
-        -bleed,
-        this.rainTopY - bleed,
-        this.viewportWidth + bleed * 2,
-        this.viewportHeight + bleed * 2
-      )
-      .fill(0xdceeff);
-
-    this.hitFlashGraphic
-      .clear()
-      .rect(
-        -bleed,
-        this.rainTopY - bleed,
-        this.viewportWidth + bleed * 2,
-        this.viewportHeight + bleed * 2
-      )
-      .fill(0xcc1111);
+    this.skyFlashGraphic.clear().rect(x, y, w, h).fill(0xcfe6ff);
+    this.ambientLightningGraphic.clear().rect(x, y, w, h).fill(0xdceeff);
+    this.hitFlashGraphic.clear().rect(x, y, w, h).fill(0xcc1111);
   }
 
   spawnDust(x: number, y: number, count = 7, heavy = false) {
@@ -253,7 +264,6 @@ export class EffectsManager {
   }
 
   triggerShake(intensity = 12, durationMs = 280) {
-    // Do not overwrite a stronger active impact shake with a weak rumble
     if (this.shakeTimeRemaining > 0 && this.shakeIntensity > intensity) {
       return;
     }
@@ -265,16 +275,24 @@ export class EffectsManager {
   triggerHitFlash() {
     this.flashAlpha = 0.45;
     this.hitFlashGraphic.alpha = this.flashAlpha;
+    this.hitFlashGraphic.visible = true;
   }
 
   setLightningEnabled(enabled: boolean) {
     this.lightningEnabled = enabled;
     if (!enabled) {
-      this.lightningActive = false;
-      this.skyFlashGraphic.alpha = 0;
-      this.ambientLightningGraphic.alpha = 0;
-      this.lightningBoltGraphic.clear();
+      this.hideLightning();
     }
+  }
+
+  private hideLightning() {
+    this.lightningActive = false;
+    this.skyFlashGraphic.alpha = 0;
+    this.skyFlashGraphic.visible = false;
+    this.ambientLightningGraphic.alpha = 0;
+    this.ambientLightningGraphic.visible = false;
+    this.lightningBoltGraphic.alpha = 0;
+    this.lightningBoltGraphic.visible = false;
   }
 
   /**
@@ -291,27 +309,50 @@ export class EffectsManager {
   }
 
   private syncRainDropCount() {
-    const targetCount =
-      this.rainLevel <= 0.01 ? 0 : Math.round(16 + this.rainLevel * 155);
+    const nextCount =
+      this.rainLevel <= 0.01
+        ? 0
+        : Math.min(MAX_RAIN_DROPS, Math.round(16 + this.rainLevel * (MAX_RAIN_DROPS - 16)));
 
-    while (this.rainDrops.length < targetCount) {
-      this.rainDrops.push({
-        x: Math.random() * (this.viewportWidth + 140),
-        y:
-          this.rainTopY +
-          Math.random() * (this.rainBottomY - this.rainTopY),
-        baseLength: 12 + Math.random() * 9,
-        baseSpeed: 10 + Math.random() * 5.5,
-        groundY: 534 + Math.random() * 26,
-      });
-    }
-    if (this.rainDrops.length > targetCount) {
-      this.rainDrops.length = targetCount;
+    if (nextCount < this.activeRainCount) {
+      for (let i = nextCount; i < this.activeRainCount; i++) {
+        this.rainDrops[i].sprite.visible = false;
+      }
+    } else if (nextCount > this.activeRainCount) {
+      for (let i = this.activeRainCount; i < nextCount; i++) {
+        const d = this.rainDrops[i];
+        d.x = Math.random() * (this.viewportWidth + 140);
+        d.y = this.rainTopY + Math.random() * (d.groundY - this.rainTopY);
+        d.sprite.visible = true;
+      }
     }
 
-    if (targetCount === 0) {
-      this.rainGraphic.clear();
-      this.rainSplashes = [];
+    this.activeRainCount = nextCount;
+
+    if (nextCount === 0) {
+      for (let i = 0; i < this.rainSplashes.length; i++) {
+        this.rainSplashes[i].active = false;
+        this.rainSplashes[i].sprite.visible = false;
+      }
+    }
+  }
+
+  private spawnRainSplash(x: number, y: number, lvl: number) {
+    for (let i = 0; i < this.rainSplashes.length; i++) {
+      const s = this.rainSplashes[i];
+      if (!s.active) {
+        s.active = true;
+        s.x = x;
+        s.y = y;
+        s.life = 0;
+        s.maxLife = 110 + Math.random() * 65;
+        s.maxWidth = 6 + lvl * 8;
+        s.sprite.position.set(x, y);
+        s.sprite.width = 2;
+        s.sprite.alpha = 0.3 + lvl * 0.28;
+        s.sprite.visible = true;
+        return;
+      }
     }
   }
 
@@ -325,7 +366,13 @@ export class EffectsManager {
     this.lightningElapsedMs = 0;
     this.lightningDurationMs = 380 + intensity * 140;
     this.lightningIntensity = intensity;
-    this.lightningSegments = this.generateLightningBolt(intensity);
+
+    // Build bolt geometry ONCE per strike (only 2 batched stroke calls, zero per-frame redraws)
+    this.drawLightningBoltGeometry(intensity);
+
+    this.skyFlashGraphic.visible = true;
+    this.ambientLightningGraphic.visible = true;
+    this.lightningBoltGraphic.visible = true;
 
     if (intensity >= 0.65) {
       this.triggerShake(1.6 + intensity * 2.2, 160);
@@ -334,13 +381,14 @@ export class EffectsManager {
     this.onLightningStrike?.(intensity);
   }
 
-  private generateLightningBolt(intensity: number): BoltSegment[] {
-    const segments: BoltSegment[] = [];
-    const startX =
-      this.viewportWidth * (0.14 + Math.random() * 0.72);
+  private drawLightningBoltGeometry(intensity: number) {
+    const mainSegs: Array<[number, number, number, number]> = [];
+    const branchSegs: Array<[number, number, number, number]> = [];
+
+    const startX = this.viewportWidth * (0.14 + Math.random() * 0.72);
     const startY = this.rainTopY - GAME_CONSTANTS.bleed;
     const endY = 230 + Math.random() * 140;
-    const steps = 8 + Math.floor(Math.random() * 5);
+    const steps = 8 + Math.floor(Math.random() * 4);
     const stepY = (endY - startY) / steps;
 
     let cx = startX;
@@ -349,9 +397,8 @@ export class EffectsManager {
     for (let i = 0; i < steps; i++) {
       const nx = cx + (Math.random() - 0.5) * 58;
       const ny = cy + stepY * (0.85 + Math.random() * 0.3);
-      segments.push({ x1: cx, y1: cy, x2: nx, y2: ny, branch: false });
+      mainSegs.push([cx, cy, nx, ny]);
 
-      // Occasional jagged sub-forks on medium/strong strikes
       if (i >= 1 && i < steps - 2 && Math.random() < 0.28 + intensity * 0.25) {
         let bx = nx;
         let by = ny;
@@ -360,7 +407,7 @@ export class EffectsManager {
         for (let f = 0; f < forkSteps; f++) {
           const fnx = bx + dir * (16 + Math.random() * 26);
           const fny = by + 20 + Math.random() * 28;
-          segments.push({ x1: bx, y1: by, x2: fnx, y2: fny, branch: true });
+          branchSegs.push([bx, by, fnx, fny]);
           bx = fnx;
           by = fny;
         }
@@ -370,7 +417,37 @@ export class EffectsManager {
       cy = ny;
     }
 
-    return segments;
+    const g = this.lightningBoltGraphic;
+    g.clear();
+
+    // Batched outer glow (single stroke for all main segments)
+    for (let i = 0; i < mainSegs.length; i++) {
+      const [x1, y1, x2, y2] = mainSegs[i];
+      g.moveTo(x1, y1).lineTo(x2, y2);
+    }
+    g.stroke({ color: 0x7dbdff, width: 7.5, alpha: 0.45 });
+
+    // Batched core (single stroke for all main segments)
+    for (let i = 0; i < mainSegs.length; i++) {
+      const [x1, y1, x2, y2] = mainSegs[i];
+      g.moveTo(x1, y1).lineTo(x2, y2);
+    }
+    g.stroke({ color: 0xf2f8ff, width: 2.5, alpha: 0.96 });
+
+    // Batched forks (single stroke for glow + single stroke for core)
+    if (branchSegs.length > 0) {
+      for (let i = 0; i < branchSegs.length; i++) {
+        const [x1, y1, x2, y2] = branchSegs[i];
+        g.moveTo(x1, y1).lineTo(x2, y2);
+      }
+      g.stroke({ color: 0x7dbdff, width: 4, alpha: 0.38 });
+
+      for (let i = 0; i < branchSegs.length; i++) {
+        const [x1, y1, x2, y2] = branchSegs[i];
+        g.moveTo(x1, y1).lineTo(x2, y2);
+      }
+      g.stroke({ color: 0xf2f8ff, width: 1.4, alpha: 0.9 });
+    }
   }
 
   update(dt: number, deltaMS: number, worldSpeed = 0) {
@@ -451,11 +528,13 @@ export class EffectsManager {
     if (this.flashAlpha > 0) {
       this.flashAlpha = Math.max(0, this.flashAlpha - deltaMS * 0.0014);
       this.hitFlashGraphic.alpha = this.flashAlpha;
+      if (this.flashAlpha <= 0) {
+        this.hitFlashGraphic.visible = false;
+      }
     }
   }
 
   private updateRain(dt: number, deltaMS: number, worldSpeed: number) {
-    // Smoothly ramp rain intensity so transitions feel organic
     const diff = this.targetRainLevel - this.rainLevel;
     if (Math.abs(diff) > 0.001) {
       this.rainLevel += diff * Math.min(1, 0.025 * dt);
@@ -465,18 +544,20 @@ export class EffectsManager {
       this.syncRainDropCount();
     }
 
-    if (this.rainDrops.length === 0 && this.rainSplashes.length === 0) return;
+    if (this.activeRainCount === 0) return;
 
     const lvl = this.rainLevel;
     const speedFactor = 0.28 + lvl * 0.96;
     const lengthFactor = 0.34 + lvl * 0.86;
-    const strokeWidth = 0.9 + lvl * 0.75;
-    const dropAlpha = 0.22 + lvl * 0.26;
+    const dropWidth = 1.0 + lvl * 0.7;
+    const dropAlpha = 0.24 + lvl * 0.26;
     const windX = -(0.6 + lvl * 4.2 + worldSpeed * (0.08 + lvl * 0.26));
+    const avgVy = 12.5 * speedFactor;
+    const slantAngle = Math.atan2(-windX, Math.max(avgVy, 1));
+    const spawnMaxX = this.viewportWidth + 180;
+    const rightWrapX = this.viewportWidth + 20;
 
-    this.rainGraphic.clear();
-
-    for (let i = 0; i < this.rainDrops.length; i++) {
+    for (let i = 0; i < this.activeRainCount; i++) {
       const d = this.rainDrops[i];
       const vy = d.baseSpeed * speedFactor;
       const len = d.baseLength * lengthFactor;
@@ -485,61 +566,49 @@ export class EffectsManager {
       d.y += vy * dt;
 
       if (d.y > d.groundY) {
-        // Spawn delicate sidewalk rain splash
-        if (
-          this.rainSplashes.length < 32 &&
-          Math.random() < 0.2 + lvl * 0.32
-        ) {
-          this.rainSplashes.push({
-            x: d.x,
-            y: d.groundY,
-            life: 0,
-            maxLife: 110 + Math.random() * 70,
-            maxWidth: 3 + lvl * 4.5,
-          });
+        if (Math.random() < 0.16 + lvl * 0.24) {
+          this.spawnRainSplash(d.x, d.groundY, lvl);
         }
         d.y = this.rainTopY - len - Math.random() * 24;
-        d.x = Math.random() * (this.viewportWidth + 180);
+        d.x = Math.random() * spawnMaxX;
       } else if (d.x < -30) {
-        d.x = this.viewportWidth + 20;
+        d.x = rightWrapX;
       }
 
-      const endY = Math.min(d.groundY, d.y + len);
-      if (endY <= this.rainTopY) continue;
+      const sp = d.sprite;
+      const visibleLen = Math.min(len, d.groundY - d.y);
+      if (visibleLen <= 1 || d.y + len < this.rainTopY) {
+        sp.visible = false;
+        continue;
+      }
 
-      const startY = Math.max(this.rainTopY, d.y);
-      const ratio = (endY - startY) / Math.max(1, len);
-      const dx = (windX / Math.max(vy, 1)) * len * ratio;
-
-      this.rainGraphic
-        .moveTo(d.x, startY)
-        .lineTo(d.x + dx, endY)
-        .stroke({
-          color: 0xd0e4f2,
-          width: strokeWidth,
-          alpha: dropAlpha,
-        });
+      sp.visible = true;
+      sp.x = d.x;
+      sp.y = d.y;
+      sp.width = dropWidth;
+      sp.height = visibleLen;
+      sp.rotation = slantAngle;
+      sp.alpha = dropAlpha;
     }
 
-    // Draw & advance tiny sidewalk splashes
-    for (let i = this.rainSplashes.length - 1; i >= 0; i--) {
+    // Advance pooled sidewalk splashes (zero allocations)
+    for (let i = 0; i < this.rainSplashes.length; i++) {
       const s = this.rainSplashes[i];
+      if (!s.active) continue;
+
       s.life += deltaMS;
       s.x -= worldSpeed * 0.5 * dt;
 
       if (s.life >= s.maxLife) {
-        this.rainSplashes.splice(i, 1);
+        s.active = false;
+        s.sprite.visible = false;
         continue;
       }
 
       const p = s.life / s.maxLife;
-      const r = s.maxWidth * p;
-      const alpha = (1 - p) * (0.3 + lvl * 0.28);
-
-      this.rainGraphic
-        .moveTo(s.x - r, s.y)
-        .lineTo(s.x + r, s.y)
-        .stroke({ color: 0xd0e4f2, width: 1.1, alpha });
+      s.sprite.x = s.x;
+      s.sprite.width = Math.max(1.5, s.maxWidth * p);
+      s.sprite.alpha = (1 - p) * (0.3 + lvl * 0.28);
     }
   }
 
@@ -548,9 +617,8 @@ export class EffectsManager {
       this.nextLightningMs -= deltaMS;
       if (this.nextLightningMs <= 0) {
         this.triggerLightning();
-        // Shorter intervals as storm intensifies
-        const minGap = 9500 - this.rainLevel * 6000; // 9.5s -> 3.5s
-        const randSpan = 6000 - this.rainLevel * 2800; // +6s -> +3.2s
+        const minGap = 9500 - this.rainLevel * 6000;
+        const randSpan = 6000 - this.rainLevel * 2800;
         this.nextLightningMs = Math.max(2800, minGap + Math.random() * randSpan);
       }
     }
@@ -559,15 +627,11 @@ export class EffectsManager {
 
     this.lightningElapsedMs += deltaMS;
     if (this.lightningElapsedMs >= this.lightningDurationMs) {
-      this.lightningActive = false;
-      this.skyFlashGraphic.alpha = 0;
-      this.ambientLightningGraphic.alpha = 0;
-      this.lightningBoltGraphic.clear();
+      this.hideLightning();
       return;
     }
 
     const t = this.lightningElapsedMs / this.lightningDurationMs;
-    // Realistic double-pulse flicker envelope
     let envelope = 0;
     if (t < 0.1) {
       envelope = (t / 0.1) * 0.72;
@@ -583,33 +647,8 @@ export class EffectsManager {
     const strength = envelope * this.lightningIntensity;
     this.skyFlashGraphic.alpha = Math.min(0.62, strength * 0.62);
     this.ambientLightningGraphic.alpha = Math.min(0.24, strength * 0.24);
-
-    // Draw jagged sky bolt behind buildings during the bright peaks
-    this.lightningBoltGraphic.clear();
-    if (strength > 0.12 && this.lightningSegments.length > 0) {
-      for (const seg of this.lightningSegments) {
-        const coreWidth = seg.branch ? 1.5 : 2.6;
-        const glowWidth = seg.branch ? 4.5 : 8;
-
-        this.lightningBoltGraphic
-          .moveTo(seg.x1, seg.y1)
-          .lineTo(seg.x2, seg.y2)
-          .stroke({
-            color: 0x7dbdff,
-            width: glowWidth,
-            alpha: Math.min(0.45, strength * 0.45),
-          });
-
-        this.lightningBoltGraphic
-          .moveTo(seg.x1, seg.y1)
-          .lineTo(seg.x2, seg.y2)
-          .stroke({
-            color: 0xf2f8ff,
-            width: coreWidth,
-            alpha: Math.min(0.95, strength * 0.98),
-          });
-      }
-    }
+    this.lightningBoltGraphic.alpha = Math.min(1, strength * 1.15);
+    this.lightningBoltGraphic.visible = strength > 0.1;
   }
 
   clear() {
@@ -632,10 +671,8 @@ export class EffectsManager {
 
     this.flashAlpha = 0;
     this.hitFlashGraphic.alpha = 0;
-    this.lightningActive = false;
-    this.skyFlashGraphic.alpha = 0;
-    this.ambientLightningGraphic.alpha = 0;
-    this.lightningBoltGraphic.clear();
+    this.hitFlashGraphic.visible = false;
+    this.hideLightning();
     this.nextLightningMs = 6500 + Math.random() * 4500;
   }
 }
